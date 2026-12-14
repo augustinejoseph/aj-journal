@@ -1,5 +1,16 @@
 # How the diary works
 
+## Navigation and entry creation
+
+- `/` redirects to `/photos`, the all-photos grid. `/photos/calendar` shows photos in local calendar-day cells with month navigation.
+- `/journal` lists saved entries with search and date/tag filters; `/queue` handles processing and recovery; `/settings` configures writing and shows the signed-in account.
+- Sidebar and photo-view navigation use Next.js links with current-page state. The persistent authenticated route-group layout retains drafts and recording state across section changes.
+- The sidebar collapses on desktop and becomes a drawer on phones. The header contains the section name and ecosystem/account controls.
+- A floating + at the lower right opens the shared native `dialog`. The journal feed has no inline composer. Text, Audio, and Photos modes share an entry date; text and photo entries may have optional titles. Audio recording retains its timer, waveform, and photo attachments.
+- The dialog provides native focus containment and Escape handling. Close and mode switching are disabled while recording or saving. Text drafts remain in memory when the dialog closes; successful text save closes it.
+- Photo gallery metadata loads through existing entry-detail APIs in batches of six; actual private image blobs load near the viewport. The all-photos view ignores journal date/tag filters. Calendar grouping uses each entry's local date, not image EXIF dates.
+- The development-only `/demo` route uses synthetic text and public bundled landscape JPEGs, never private diary APIs. It shares the gallery and dialog styling; its composer supports temporary text and photo entries; audio recording requires the signed-in journal.
+
 ## Recording to diary entry
 
 1. The page permits the configured verified Google account. API handlers independently enforce the same owner policy.

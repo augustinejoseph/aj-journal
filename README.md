@@ -66,3 +66,11 @@ Photos, playback and transcription share a browser byte cache keyed by immutable
 Signed GET responses request `private, max-age=31536000, immutable` browser caching; bearer URLs still expire after 180 seconds. The private R2 bucket is not made public. There is no shared Cloudflare edge cache for this S3 presigned URL flow. Existing files benefit from the GET response override without rewriting objects or adding migration PUTs.
 
 Class A writes are minimized by coalescing concurrent same-tab uploads and skipping PUT for media already confirmed by the app. Each new audio chunk/photo still needs its initial PUT. Class B reads are avoided on byte cache hits and when a local uploaded original exists. Upload confirmation checks size with HEAD once; repeated confirmations return from database state. No R2 LIST operations are used to populate the diary. These reductions do not impose a billing cap or guarantee free usage; new devices, evictions and first uploads/downloads still consume operations.
+
+## Local sample preview
+
+Run `npm run dev` and open `/demo` for sample journal text and bundled landscape photos (from Unsplash). The preview includes calendar and all-photos grids and entry reading. It is available only in development and does not access authentication, the database, or private media.
+
+Main navigation uses `/journal`, `/photos`, `/photos/calendar`, `/queue`, and `/settings`; `/` redirects to `/photos`. The authenticated shared layout preserves drafts and recordings between sections. Local sample routes are `/demo/journal`, `/demo/photos`, and `/demo/photos/calendar`; `/demo` redirects to its photo grid. Unknown demo paths return 404.
+
+Create entries with the floating + button. The composer opens in a dialog from any section; the journal page displays saved entries.

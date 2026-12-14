@@ -57,7 +57,7 @@ export function PrivatePhoto({
     setAttempt((value) => value + 1);
   }
   return (
-    <div ref={host} style={{ width: 130, minHeight: 130 }}>
+    <div ref={host} className="private-photo">
       {error ? (
         <button
           onClick={() => {

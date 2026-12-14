@@ -25,18 +25,20 @@ export function EntryCard({
           })}
           <span>·</span>
           {e.writing === "complete"
-            ? "A moment, kept"
+            ? e.kind === "photo"
+              ? "Photos"
+              : e.kind === "text"
+                ? "Text"
+                : "Audio"
             : e.writing === "failed" || e.transcription === "failed"
               ? "Needs a retry"
-              : "Waiting to become words"}
+              : "Processing"}
         </div>
         <h3>{e.title}</h3>
         <p>
           {e.body ||
             e.transcript ||
-            (e.kind === "photo"
-              ? "Photos from your day."
-              : "Your original recording is waiting here. Open the processing queue to continue.")}
+            (e.kind === "photo" ? "Photos" : "Audio processing pending.")}
         </p>
         <div className="entry-tags">
           {e.tags.map((t) => (

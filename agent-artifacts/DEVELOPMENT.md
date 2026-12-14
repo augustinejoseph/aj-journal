@@ -21,16 +21,23 @@ Use Node 22.12+; Node 24 is recommended. Configure `.env` from `.env.sample` bef
 
 ## Code map
 
-- `app/page.tsx`: authenticated entry point and Google login.
+- `app/page.tsx`: redirects `/` to `/photos`.
+- `app/(journal)/layout.tsx`: owner authentication, Google login, and persistent diary shell.
+- `app/(journal)/{journal,photos,queue,settings}/`: section routes; `photos/calendar/` selects the calendar grid.
+- `app/demo/[[...section]]/page.tsx`: development-only sample routes; unknown sections return 404.
 - `app/api/auth/[...nextauth]/route.ts`: Auth.js handlers.
 - `app/api/[...path]/route.ts`: authenticated diary, processing, settings, and media API.
 - `components/diary.tsx`: diary views, recording lifecycle, editing and queue controls.
+- `components/entry-composer.tsx`: floating add button and native new-entry dialog.
+- `components/photo-gallery.tsx`: calendar/all-photo views, shared with the demo.
+- `components/private-photo.tsx`: authorized, lazy-loaded private thumbnails.
+- `components/journal-demo.tsx`, `public/demo/`: sample journal and bundled JPEGs.
 - `components/calendar.tsx`, `components/entry-card.tsx`: reusable journal presentation.
 - `components/ui/`: local UI primitives.
 - `lib/`: database, storage, access, AI, local persistence, API client, processing and transcription adapters.
 - `worker/transcribe.ts`: local speech recognition worker.
 - `drizzle/`: committed migrations and schema snapshots.
-- `tests/`: owner/access, route, AI and processing regressions.
+- `tests/`: owner/access, route, AI, processing, dates, media cache, photo gallery, and composer regressions.
 
 ## Lint policy
 
@@ -41,3 +48,11 @@ Formatting, linting, type checking, tests, and production builds answer differen
 ## Handoff maintenance
 
 Update `STATUS.md` with commands actually run and the observed results. Update stack/workflow/deployment documents when their behavior changes. Preserve owner-only access, source transcripts, stable chunk identities, processing leases, and deletion tombstones when replacing modules. Do not commit `.env`, private samples, or model downloads.
+
+## Local sample preview
+
+Run `npm run dev` and open `http://localhost:3000/demo`. It redirects to `/demo/photos`; `/demo/photos/calendar` and `/demo/journal` are also available. No login or live-service setup is needed for sample pages. The route returns 404 outside development mode. Sample text/photo entries created with + are held in component state and disappear when the page remounts or refreshes.
+
+Sample JPEGs are bundled under `public/demo/` (three Unsplash landscapes, reused across six entries). They load directly with unoptimized Next.js Image; avoid reintroducing an image-optimizer dependency for this preview. Tests assert direct URLs, six thumbnails, calendar links, and absence of decorative copy. Private journal photos retain their authenticated media-cache path.
+
+For route changes, regenerate Next.js types with `npx next typegen`. Removed routes can leave stale generated validators under `.next/dev/types`; regenerate or clear generated types if TypeScript still references deleted pages. Follow the installed Next.js documentation and `AGENTS.md` before changing routing APIs.

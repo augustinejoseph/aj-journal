@@ -20,6 +20,10 @@
 
 Exact installed versions are recorded in `package-lock.json`; use `npm ci` for reproducible installation.
 
+## Presentation
+
+The authenticated `(journal)` route-group layout keeps a shared client diary mounted across section routes. Next.js Link/usePathname drive navigation. The new-entry overlay is a native HTML dialog, styled with the existing paper/green CSS and Lucide icons. No UI dependency was added for the sidebar, gallery, or composer. Development sample routes are separate from authentication and use bundled public JPEGs; real media still requires owner authorization.
+
 ## Replacement boundaries
 
 - Replace R2/S3 implementation behind `lib/storage.ts`; retain private upload, read, HEAD, and delete operations.
@@ -31,4 +35,4 @@ Exact installed versions are recorded in `package-lock.json`; use `npm ci` for r
 
 ## Boundaries
 
-One owner; one entry per recording; English generated text; original-language transcripts. Photos are attachments only. No scheduled processing, paid transcription API, export, or version-history UI. Hosting, database, storage, and OpenRouter can incur usage charges.
+One owner; one entry per recording; English generated text; original-language transcripts. Text and photo entries can stand alone; photos may also attach to audio entries. No scheduled processing, paid transcription API, export, or version-history UI. Hosting, database, storage, and OpenRouter can incur usage charges.

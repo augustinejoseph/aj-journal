@@ -3,6 +3,10 @@ import { EcosystemMenu } from "./ecosystem-menu";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
   Mic,
+  Camera,
+  Images,
+  PanelLeft,
+  PanelLeftClose,
   Square,
   Search,
   BookOpen,
@@ -21,6 +25,8 @@ import {
 } from "lucide-react";
 import { Button } from "./ui/button";
 import Link from "next/link";
+import Image from "next/image";
+import { usePathname, useRouter } from "next/navigation";
 import { Waveform } from "./waveform";
 import { PrivatePhoto } from "./private-photo";
 import { optimizePhoto, nextPhotoSequence } from "@/lib/photos";
@@ -36,20 +42,37 @@ import {
 } from "@/lib/processing";
 import { dateKey, entryTimestamp } from "@/lib/dates";
 import { JournalCalendar } from "./calendar";
+import { EntryTypePicker } from "./entry-type-picker";
+import { Dropdown } from "./ui/dropdown";
+import { PhotoSelection } from "./photo-selection";
+import { EntryComposer } from "./entry-composer";
+import { PhotoGallery } from "./photo-gallery";
 import { EntryCard } from "./entry-card";
 export default function Diary({
   email,
+  name,
+  image,
   logout,
 }: {
   email: string;
+  name?: string | null;
+  image?: string | null;
   logout: () => Promise<void>;
 }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const view = pathname.startsWith("/photos")
+    ? "photos"
+    : pathname === "/queue"
+      ? "queue"
+      : pathname === "/settings"
+        ? "settings"
+        : "journal";
   const [entries, setEntries] = useState<Entry[]>([]),
     [sessions, setSessions] = useState<LocalSession[]>([]),
     [query, setQuery] = useState(""),
     [date, setDate] = useState(""),
     [tag, setTag] = useState(""),
-    [view, setView] = useState("journal"),
     [month, setMonth] = useState(new Date()),
     [busy, setBusy] = useState(false),
     [message, updateMessage] = useState(""),
@@ -63,8 +86,22 @@ export default function Diary({
       audio: "",
       photos: [],
     });
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 721px)");
+    const frame = requestAnimationFrame(() => setSidebarOpen(desktop.matches));
+    const update = () => setSidebarOpen(desktop.matches);
+    desktop.addEventListener("change", update);
+    return () => {
+      cancelAnimationFrame(frame);
+      desktop.removeEventListener("change", update);
+    };
+  }, []);
+  const [composerOpen, setComposerOpen] = useState(false);
   const [entryDate, setEntryDate] = useState(() => dateKey(new Date()));
-  const [composeMode, setComposeMode] = useState<"text" | "audio">("text");
+  const [composeMode, setComposeMode] = useState<"text" | "audio" | "photo">(
+    "text",
+  );
   const [textDraft, setTextDraft] = useState({ title: "", body: "" });
   const textEntryId = useRef<string | null>(null);
   const [inputStream, setInputStream] = useState<MediaStream | null>(null);
@@ -248,6 +285,7 @@ export default function Diary({
       textEntryId.current = null;
       setTextDraft({ title: "", body: "" });
       setMessage("Entry saved.");
+      setComposerOpen(false);
       await refresh();
     } catch (error) {
       setError((error as Error).message);
@@ -428,7 +466,11 @@ export default function Diary({
     const selected = Array.from(files),
       target = photoTarget.current;
     if (!target) {
-      setPhotoDraft({ files: selected, title: "", body: "" });
+      setPhotoDraft((previous) => ({
+        files: [...(previous?.files ?? []), ...selected],
+        title: previous?.title ?? "",
+        body: previous?.body ?? "",
+      }));
       return;
     }
     await attachPhotos(selected, target);
@@ -513,7 +555,7 @@ export default function Diary({
       .finally(() => setPhotoBusy(false));
   }
   async function createPhotoEntry() {
-    if (!photoDraft || photoBusy) return;
+    if (!photoDraft?.files.length || photoBusy) return;
     const session: LocalSession = {
       id: crypto.randomUUID(),
       createdAt: entryTimestamp(entryDate),
@@ -555,7 +597,7 @@ export default function Diary({
   );
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${sidebarOpen ? "" : " sidebar-collapsed"}`}>
       <input
         ref={file}
         hidden
@@ -578,33 +620,73 @@ export default function Diary({
           e.target.value = "";
         }}
       />
-      <aside className="sidebar">
+      {sidebarOpen && (
+        <button
+          className="sidebar-backdrop"
+          aria-label="Close sidebar"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
+      <aside
+        className="sidebar"
+        id="journal-sidebar"
+        inert={!sidebarOpen}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            setSidebarOpen(false);
+            document.getElementById("sidebar-toggle")?.focus();
+          }
+        }}
+        onClick={(event) => {
+          if (
+            window.matchMedia("(max-width: 720px)").matches &&
+            (event.target as Element).closest("button, a")
+          )
+            setSidebarOpen(false);
+        }}
+      >
+        <button
+          className="sidebar-close"
+          aria-label="Close sidebar"
+          onClick={() => setSidebarOpen(false)}
+        >
+          <PanelLeftClose size={20} />
+        </button>
         <Link className="wordmark" href="/">
-          still<span>YOUR PRIVATE DIARY</span>
+          <BookOpen size={24} /> AJ Journal
         </Link>
-        <nav>
-          <button
+        <nav aria-label="Main navigation">
+          <Link
             className={view === "journal" ? "nav-item selected" : "nav-item"}
-            onClick={() => setView("journal")}
+            href="/journal"
+            aria-current={view === "journal" ? "page" : undefined}
           >
             <BookOpen size={18} />
-            My journal<span>{entries.length}</span>
-          </button>
-          <button
+            Journal<span>{entries.length}</span>
+          </Link>
+          <Link
+            className={view === "photos" ? "nav-item selected" : "nav-item"}
+            href="/photos"
+            aria-current={view === "photos" ? "page" : undefined}
+          >
+            <Images size={18} /> Photos
+          </Link>
+          <Link
             className={view === "queue" ? "nav-item selected" : "nav-item"}
-            onClick={() => setView("queue")}
+            href="/queue"
+            aria-current={view === "queue" ? "page" : undefined}
           >
             <RefreshCw size={18} />
             Processing queue
             {pending.length > 0 && <span>{pending.length}</span>}
-          </button>
-          <button
+          </Link>
+          <Link
             className="mobile-settings"
             aria-label="Settings"
-            onClick={() => setView("settings")}
+            href="/settings"
           >
             <Settings size={17} />
-          </button>
+          </Link>
         </nav>
         <JournalCalendar
           month={month}
@@ -614,10 +696,10 @@ export default function Diary({
           entryDates={entries
             .filter((e) => !e.deleted)
             .map((e) => dateKey(new Date(e.createdAt)))}
-          onNavigate={() => setView("journal")}
+          onNavigate={() => router.push("/journal")}
         />
         <div className="tag-list">
-          <div className="eyebrow">YOUR THREADS</div>
+          <div className="eyebrow">TAGS</div>
           {tags.length ? (
             tags.map((t) => (
               <button
@@ -629,37 +711,74 @@ export default function Diary({
               </button>
             ))
           ) : (
-            <p>Little themes will find their way here.</p>
+            <p>No tags yet.</p>
           )}
         </div>
         <div className="sidebar-bottom">
-          <span className="private-dot" /> A space for you alone
-          <button className="nav-item" onClick={() => setView("settings")}>
+          <Link
+            className="nav-item"
+            href="/settings"
+            aria-current={view === "settings" ? "page" : undefined}
+          >
             <Settings size={17} />
             Settings
-          </button>
-          <form
-            action={async () => {
-              await clearMediaCache();
-              await logout();
-            }}
-          >
-            <button className="nav-item">
-              <LogOut size={17} />
-              Sign out
-            </button>
-          </form>
+          </Link>
+          <div className="sidebar-account">
+            <span className="avatar" aria-hidden="true">
+              {image ? (
+                <Image
+                  src={image}
+                  alt=""
+                  width={36}
+                  height={36}
+                  unoptimized
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                (name || email).slice(0, 1).toUpperCase()
+              )}
+            </span>
+            <div className="account-details">
+              <strong>{name || email.split("@")[0]}</strong>
+              <span title={email}>{email}</span>
+            </div>
+            <form
+              action={async () => {
+                await clearMediaCache();
+                await logout();
+              }}
+            >
+              <button
+                className="account-logout"
+                aria-label="Sign out"
+                title="Sign out"
+              >
+                <LogOut size={18} />
+              </button>
+            </form>
+          </div>
         </div>
       </aside>
       <main className="main">
         <header>
+          <button
+            id="sidebar-toggle"
+            className="sidebar-toggle"
+            aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}
+            aria-expanded={sidebarOpen}
+            aria-controls="journal-sidebar"
+            onClick={() => setSidebarOpen(!sidebarOpen)}
+          >
+            <PanelLeft size={21} />
+          </button>
           <span className="breadcrumb">
-            MY SPACE <span>/</span>{" "}
             {view === "journal"
               ? "Journal"
-              : view === "queue"
-                ? "Processing queue"
-                : "Settings"}
+              : view === "photos"
+                ? "Photos"
+                : view === "queue"
+                  ? "Processing queue"
+                  : "Settings"}
           </span>
           <div
             style={{
@@ -670,40 +789,9 @@ export default function Diary({
             }}
           >
             <EcosystemMenu />
-            <span className="avatar" title={email}>
-              {email.slice(0, 1).toUpperCase()}
-            </span>
           </div>
         </header>
         <div className="content">
-          <div className="page-heading">
-            <div>
-              <div className="eyebrow">
-                {new Date()
-                  .toLocaleDateString("en", {
-                    weekday: "long",
-                    month: "long",
-                    day: "numeric",
-                  })
-                  .toUpperCase()}
-              </div>
-              <h1>
-                {view === "journal"
-                  ? "A moment, kept."
-                  : view === "queue"
-                    ? "Room to catch up."
-                    : "Make yourself at home."}
-              </h1>
-              <p>
-                {view === "journal"
-                  ? "The ordinary days are worth remembering, too."
-                  : view === "queue"
-                    ? "Your recordings stay safe while the words take shape."
-                    : "A few quiet details behind your diary."}
-              </p>
-            </div>
-            <span className="heading-flower">✳</span>
-          </div>
           {error && (
             <div className="notice error" role="alert">
               {error}
@@ -712,233 +800,24 @@ export default function Diary({
               </button>
             </div>
           )}
+          {view === "photos" && (
+            <PhotoGallery
+              entries={entries}
+              onOpen={open}
+              mode={pathname === "/photos/calendar" ? "calendar" : "all"}
+            />
+          )}
           {view === "journal" && (
             <>
-              <section
-                className={"recorder " + (recording ? "is-recording" : "")}
-              >
-                <div
-                  className="compose-options"
-                  role="group"
-                  aria-label="Entry type"
-                >
-                  <Button
-                    variant={composeMode === "text" ? "default" : "outline"}
-                    aria-pressed={composeMode === "text"}
-                    disabled={busy || recording || photoBusy}
-                    onClick={() => setComposeMode("text")}
-                  >
-                    Write
-                  </Button>
-                  <Button
-                    variant="outline"
-                    aria-pressed={composeMode === "audio"}
-                    disabled={busy || recording || photoBusy}
-                    onClick={() => setComposeMode("audio")}
-                  >
-                    <Mic size={15} /> Record
-                  </Button>
-                </div>
-                <label className="entry-date-picker">
-                  Entry date
-                  <input
-                    type="date"
-                    required
-                    max={dateKey(new Date())}
-                    value={entryDate}
-                    disabled={busy || recording || photoBusy}
-                    onChange={(event) => setEntryDate(event.target.value)}
-                  />
-                </label>
-                {composeMode === "text" && (
-                  <form
-                    className="text-composer"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      void saveText();
-                    }}
-                  >
-                    <label>
-                      Title (optional)
-                      <input
-                        maxLength={200}
-                        value={textDraft.title}
-                        disabled={busy}
-                        onChange={(event) =>
-                          setTextDraft({
-                            ...textDraft,
-                            title: event.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                    <label>
-                      What’s on your mind?
-                      <textarea
-                        placeholder="Start writing…"
-                        maxLength={200000}
-                        rows={7}
-                        value={textDraft.body}
-                        disabled={busy}
-                        onChange={(event) =>
-                          setTextDraft({
-                            ...textDraft,
-                            body: event.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                    <Button
-                      type="submit"
-                      disabled={busy || photoBusy || !textDraft.body.trim()}
-                    >
-                      {busy ? "Saving…" : "Save entry"}
-                    </Button>
-                  </form>
-                )}
-                {composeMode === "audio" && (
-                  <>
-                    <div className="recorder-top">
-                      <span className="eyebrow">
-                        {recording
-                          ? "YOUR VOICE, BEING KEPT"
-                          : "START WITH YOUR VOICE"}
-                      </span>
-                      <span className="pill">
-                        <span className="private-dot" />
-                        Private by default
-                      </span>
-                    </div>
-                    <div className="record-center">
-                      <button
-                        className="record-button"
-                        aria-label={
-                          recording ? "Stop recording" : "Start recording"
-                        }
-                        disabled={busy && !recording}
-                        onClick={() =>
-                          recording ? recorder.current?.stop() : start()
-                        }
-                      >
-                        {recording ? (
-                          <Square fill="currentColor" size={25} />
-                        ) : (
-                          <Mic size={28} />
-                        )}
-                      </button>
-                      <h2>
-                        {recording
-                          ? `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`
-                          : "What’s on your mind?"}
-                      </h2>
-                      <p>
-                        {recording
-                          ? "Tap to finish and save your moment."
-                          : "Tap to record. Speak in Malayalam, English, or a little of both."}
-                      </p>
-                    </div>
-                    {recording && inputStream && (
-                      <Waveform stream={inputStream} />
-                    )}
-                  </>
-                )}
-                <div className="media-actions">
-                  <Button
-                    variant="outline"
-                    disabled={photoBusy || (busy && !recording)}
-                    onClick={() =>
-                      choosePhotos(
-                        true,
-                        recording ? (current.current?.id ?? null) : null,
-                      )
-                    }
-                  >
-                    Take photo
-                  </Button>
-                  <Button
-                    variant="outline"
-                    disabled={photoBusy || (busy && !recording)}
-                    onClick={() =>
-                      choosePhotos(
-                        false,
-                        recording ? (current.current?.id ?? null) : null,
-                      )
-                    }
-                  >
-                    <ImagePlus size={15} />
-                    Choose photos
-                  </Button>
-                  {photoBusy && <span role="status">Saving photos…</span>}
-                </div>
-                {photoDraft && (
-                  <div className="photo-composer">
-                    <p>{photoDraft.files.length} photo(s) for today</p>
-                    <label>
-                      Title (optional)
-                      <input
-                        maxLength={200}
-                        value={photoDraft.title}
-                        onChange={(e) =>
-                          setPhotoDraft({
-                            ...photoDraft,
-                            title: e.target.value,
-                          })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Text (optional)
-                      <textarea
-                        maxLength={200000}
-                        value={photoDraft.body}
-                        onChange={(e) =>
-                          setPhotoDraft({ ...photoDraft, body: e.target.value })
-                        }
-                      />
-                    </label>
-                    <Button
-                      disabled={photoBusy}
-                      onClick={() =>
-                        void createPhotoEntry().catch((error: Error) =>
-                          setError(error.message),
-                        )
-                      }
-                    >
-                      Save photo entry
-                    </Button>
-                    <Button
-                      variant="outline"
-                      onClick={() => setPhotoDraft(null)}
-                    >
-                      Cancel
-                    </Button>
-                  </div>
-                )}
-                {composeMode === "audio" && (
-                  <div className="recorder-footer">
-                    <span>
-                      <Volume2 size={15} /> Your voice becomes a diary entry
-                    </span>
-                    <span>No timer. Take your time.</span>
-                  </div>
-                )}
-              </section>
-              {composeMode === "audio" && (
-                <p className="practical">
-                  Keep this tab open while recording or transcribing. Browser
-                  suspension, device memory, and storage can interrupt
-                  recording.
-                </p>
-              )}
               <div className="feed-toolbar">
                 <h2>
-                  Your moments <span>{visible.length}</span>
+                  Journal <span>{visible.length}</span>
                 </h2>
                 <div className="search">
                   <Search size={16} />
                   <input
                     aria-label="Search entries"
-                    placeholder="Find a memory…"
+                    placeholder="Search entries"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                   />
@@ -954,16 +833,15 @@ export default function Diary({
                     onChange={(e) => setDate(e.target.value)}
                   />
                 </label>
-                <select
-                  aria-label="Filter by tag"
+                <Dropdown
+                  label="Filter by tag"
                   value={tag}
-                  onChange={(e) => setTag(e.target.value)}
-                >
-                  <option value="">All threads</option>
-                  {tags.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
+                  onChange={setTag}
+                  options={[
+                    { value: "", label: "All tags" },
+                    ...tags.map((value) => ({ value, label: value })),
+                  ]}
+                />
                 {(date || tag) && (
                   <button
                     onClick={() => {
@@ -982,13 +860,13 @@ export default function Diary({
                   <BookOpen size={25} />
                   <h3>
                     {entries.length
-                      ? "No moments match just yet."
-                      : "Every diary begins with a moment."}
+                      ? "No matching entries."
+                      : "No entries yet."}
                   </h3>
                   <p>
                     {entries.length
                       ? "Try a different word or clear your filters."
-                      : "Tap the microphone above. There’s no right way to begin."}
+                      : "Tap + to write, record, or add photos."}
                   </p>
                 </div>
               )}
@@ -997,10 +875,7 @@ export default function Diary({
           {view === "queue" && (
             <>
               <div className="queue-heading">
-                <p>
-                  Transcription happens on this device. Writing happens on the
-                  server.
-                </p>
+                <h2>Processing queue</h2>
                 <Button
                   disabled={busy || recording || photoBusy}
                   onClick={retry}
@@ -1149,22 +1024,19 @@ export default function Diary({
               {!pending.length && !sessions.length && (
                 <div className="empty">
                   <Check />
-                  <h3>All caught up.</h3>
+                  <h3>No pending work.</h3>
                 </div>
               )}
               <p className="practical">
-                Whisper Small downloads several hundred megabytes once and
-                caches the model. On memory failures, retry from a capable
-                desktop using the cloud-saved audio.
+                If transcription runs out of memory, retry on a desktop.
               </p>
             </>
           )}
           {view === "settings" && (
             <section className="settings-card">
-              <h2>Your writing model</h2>
+              <h2>Writing model</h2>
               <p>
-                The transcript is sent to OpenRouter to produce a faithful
-                English entry. Photos are never sent for analysis.
+                Transcripts are sent to OpenRouter. Photos are not analyzed.
               </p>
               <label htmlFor="model">OpenRouter model ID</label>
               <input
@@ -1185,15 +1057,8 @@ export default function Diary({
                 Save model
               </Button>
               <hr />
-              <h2>Private by design</h2>
-              <p>
-                Signed in as {email}. Original transcripts and audio are
-                preserved when you edit or regenerate your diary text.
-              </p>
-              <p>
-                Local audio stays on this device until you remove the entry.
-                Cloud media uses short-lived private links.
-              </p>
+              <h2>Account</h2>
+              <p>{email}</p>
             </section>
           )}
           {(message || busy) && (
@@ -1206,12 +1071,203 @@ export default function Diary({
               {message || "Working…"}
             </div>
           )}
-          <footer>
-            Nothing to perform. Just a life to remember.
-            <span>still / your private diary</span>
-          </footer>
         </div>
       </main>
+      <EntryComposer
+        open={composerOpen}
+        onOpen={() => setComposerOpen(true)}
+        onClose={() => setComposerOpen(false)}
+        locked={recording || busy || photoBusy}
+      >
+        {error && (
+          <div className="notice error" role="alert">
+            {error}
+          </div>
+        )}
+        <section className={"recorder " + (recording ? "is-recording" : "")}>
+          <div className="composer-toolbar">
+            <EntryTypePicker
+              value={composeMode}
+              onChange={setComposeMode}
+              disabled={busy || recording || photoBusy}
+            />
+            <label className="entry-date-picker">
+              Date
+              <input
+                type="date"
+                required
+                max={dateKey(new Date())}
+                value={entryDate}
+                disabled={busy || recording || photoBusy}
+                onChange={(event) => setEntryDate(event.target.value)}
+              />
+            </label>
+          </div>
+          {composeMode === "text" && (
+            <form
+              className="text-composer"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void saveText();
+              }}
+            >
+              <label>
+                Title (optional)
+                <input
+                  maxLength={200}
+                  value={textDraft.title}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setTextDraft({
+                      ...textDraft,
+                      title: event.target.value,
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Entry
+                <textarea
+                  placeholder="Write your entry…"
+                  maxLength={200000}
+                  rows={7}
+                  value={textDraft.body}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setTextDraft({
+                      ...textDraft,
+                      body: event.target.value,
+                    })
+                  }
+                />
+              </label>
+              <Button
+                type="submit"
+                disabled={busy || photoBusy || !textDraft.body.trim()}
+              >
+                {busy ? "Saving…" : "Save entry"}
+              </Button>
+            </form>
+          )}
+          {composeMode === "audio" && (
+            <>
+              <div className="record-center">
+                <button
+                  className="record-button"
+                  aria-label={recording ? "Stop recording" : "Start recording"}
+                  disabled={busy && !recording}
+                  onClick={() =>
+                    recording ? recorder.current?.stop() : start()
+                  }
+                >
+                  {recording ? (
+                    <Square fill="currentColor" size={25} />
+                  ) : (
+                    <Mic size={28} />
+                  )}
+                </button>
+                <h2>
+                  {recording
+                    ? `${Math.floor(elapsed / 60)}:${String(elapsed % 60).padStart(2, "0")}`
+                    : "Record audio"}
+                </h2>
+              </div>
+              {recording && inputStream && <Waveform stream={inputStream} />}
+            </>
+          )}
+          {(composeMode === "photo" || recording) && (
+            <div className="media-actions">
+              <Button
+                variant="outline"
+                disabled={photoBusy || (busy && !recording)}
+                onClick={() =>
+                  choosePhotos(
+                    true,
+                    recording ? (current.current?.id ?? null) : null,
+                  )
+                }
+              >
+                <Camera size={16} /> Camera
+              </Button>
+              <Button
+                variant="outline"
+                disabled={photoBusy || (busy && !recording)}
+                onClick={() =>
+                  choosePhotos(
+                    false,
+                    recording ? (current.current?.id ?? null) : null,
+                  )
+                }
+              >
+                <ImagePlus size={15} />
+                {photoDraft?.files.length ? "Add photos" : "Choose photos"}
+              </Button>
+              {photoBusy && <span role="status">Saving photos…</span>}
+            </div>
+          )}
+          {composeMode === "photo" && photoDraft && (
+            <div className="photo-composer">
+              <PhotoSelection
+                files={photoDraft.files}
+                disabled={photoBusy}
+                onRemove={(index) =>
+                  setPhotoDraft((previous) =>
+                    previous
+                      ? {
+                          ...previous,
+                          files: previous.files.filter(
+                            (_, position) => position !== index,
+                          ),
+                        }
+                      : previous,
+                  )
+                }
+              />
+              <label>
+                Title (optional)
+                <input
+                  maxLength={200}
+                  value={photoDraft.title}
+                  onChange={(e) =>
+                    setPhotoDraft({
+                      ...photoDraft,
+                      title: e.target.value,
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Text (optional)
+                <textarea
+                  maxLength={200000}
+                  value={photoDraft.body}
+                  onChange={(e) =>
+                    setPhotoDraft({ ...photoDraft, body: e.target.value })
+                  }
+                />
+              </label>
+              <Button
+                disabled={photoBusy || !photoDraft.files.length}
+                onClick={() =>
+                  void createPhotoEntry().catch((error: Error) =>
+                    setError(error.message),
+                  )
+                }
+              >
+                Save photo entry
+              </Button>
+              <Button variant="outline" onClick={() => setPhotoDraft(null)}>
+                Cancel
+              </Button>
+            </div>
+          )}
+        </section>
+        {composeMode === "audio" && (
+          <p className="practical">
+            Keep this tab open while recording or transcribing.
+          </p>
+        )}
+      </EntryComposer>
       {active && (
         <div className="modal-backdrop">
           <section
@@ -1264,12 +1320,12 @@ export default function Diary({
               />
             </label>
             <label>
-              Your diary
+              Entry
               <textarea
                 rows={10}
                 value={draft.body}
                 onChange={(e) => setDraft({ ...draft, body: e.target.value })}
-                placeholder="Your written entry will appear here."
+                placeholder="Entry text"
               />
             </label>
             <label>
