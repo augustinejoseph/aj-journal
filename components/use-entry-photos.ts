@@ -15,30 +15,10 @@ export function useEntryPhotos(
     if (samples) return;
     let cancelled = false;
     async function load() {
-      setLoading(true);
       setError("");
-      const loaded: Media[] = [];
-      const saved = entries.filter((entry) => !entry.deleted);
       try {
-        // Limit concurrent metadata requests; image blobs load only near the viewport.
-        for (let i = 0; i < saved.length; i += 6) {
-          const details = await Promise.all(
-            saved
-              .slice(i, i + 6)
-              .map((entry) =>
-                api<Entry & { media: Media[] }>(`entries/${entry.id}`),
-              ),
-          );
-          if (cancelled) return;
-          loaded.push(
-            ...details.flatMap((entry) =>
-              entry.media.filter(
-                (photo) => photo.kind === "photo" && photo.uploaded,
-              ),
-            ),
-          );
-        }
-        setPhotos(loaded);
+        const loaded = await api<Media[]>("entries/photos");
+        if (!cancelled) setPhotos(loaded);
       } catch (cause) {
         if (!cancelled) setError((cause as Error).message);
       } finally {
@@ -50,10 +30,17 @@ export function useEntryPhotos(
       cancelled = true;
     };
   }, [entries, attempt, samples]);
+  const liveEntries = new Set(
+    entries.filter((entry) => !entry.deleted).map((entry) => entry.id),
+  );
   return {
-    photos: samples ?? photos,
+    photos: (samples ?? photos).filter((photo) =>
+      liveEntries.has(photo.entryId),
+    ),
     loading,
     error,
     retry: () => setAttempt((value) => value + 1),
   };
 }
+
+export type PhotoLibrary = ReturnType<typeof useEntryPhotos>;

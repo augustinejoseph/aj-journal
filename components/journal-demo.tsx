@@ -16,6 +16,7 @@ import { EntryTypePicker, type EntryType } from "./entry-type-picker";
 import { PhotoSelection } from "./photo-selection";
 import { dateKey, entryTimestamp } from "@/lib/dates";
 import { ComposerActions, EntryComposer } from "./entry-composer";
+import { useEntryPhotos } from "./use-entry-photos";
 import { PhotoGallery } from "./photo-gallery";
 import { RouteSlider } from "./route-slider";
 import { HeaderSearch } from "./header-search";
@@ -119,6 +120,7 @@ export function JournalDemo({
     }));
     return { entries, photos };
   });
+  const photoLibrary = useEntryPhotos(samples.entries, samples.photos);
   return (
     <div className={`app-shell${sidebarOpen ? "" : " sidebar-collapsed"}`}>
       {sidebarOpen && (
@@ -199,6 +201,7 @@ export function JournalDemo({
         <div className="content">
           {view === "photos" ? (
             <PhotoGallery
+              library={photoLibrary}
               entries={samples.entries.filter((entry) =>
                 `${entry.title} ${entry.body}`
                   .toLowerCase()
@@ -210,6 +213,7 @@ export function JournalDemo({
           ) : (
             <>
               <JournalFeed
+                library={photoLibrary}
                 entries={samples.entries.filter((entry) =>
                   `${entry.title} ${entry.body}`
                     .toLowerCase()

@@ -11,6 +11,7 @@ beforeEach(() => {
 it.each([
   ["entries"],
   ["settings"],
+  ["entries", "photos"],
   ["entries", "123", "media", "456"],
   ["entries", "123", "generate"],
 ])("protects anonymous endpoint %j", async (...path) => {
@@ -432,4 +433,32 @@ it("does not repeat R2 HEAD for an already confirmed upload", async () => {
   );
   expect(res.status).toBe(200);
   expect(head).not.toHaveBeenCalled();
+});
+
+it("loads the entire photo catalog in one ordered query with deleted and incomplete media excluded", async () => {
+  mocks.auth.mockResolvedValue({ user: { email: "owner@example.com" } });
+  const photos = [
+    { id: "photo", entryId: "entry", kind: "photo", uploaded: true },
+  ];
+  const orderBy = vi.fn().mockResolvedValue(photos);
+  const where = vi.fn().mockReturnValue({ orderBy });
+  const innerJoin = vi.fn().mockReturnValue({ where });
+  const select = vi.fn().mockReturnValue({ from: () => ({ innerJoin }) });
+  mocks.db.mockReturnValue({ select });
+  const response = await GET(
+    new Request("https://diary.example/api/entries/photos"),
+    ctx(["entries", "photos"]),
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(photos);
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(select).toHaveBeenCalledTimes(1);
+  expect(innerJoin).toHaveBeenCalledTimes(1);
+  const { PgDialect } = await import("drizzle-orm/pg-core");
+  const query = new PgDialect().sqlToQuery(where.mock.calls[0][0]);
+  expect(query.sql).toContain('"entries"."deleted"');
+  expect(query.sql).toContain('"media"."kind"');
+  expect(query.sql).toContain('"media"."uploaded"');
+  expect(query.params).toEqual([false, "photo", true]);
+  expect(orderBy.mock.calls[0]).toHaveLength(2);
 });

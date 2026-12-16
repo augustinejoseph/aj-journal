@@ -5,18 +5,20 @@ import type { Entry, Media } from "@/lib/schema";
 import { EntryCard } from "./entry-card";
 import { EntryReader } from "./entry-reader";
 import { PhotoViewer } from "./photo-viewer";
-import { useEntryPhotos } from "./use-entry-photos";
+import type { PhotoLibrary } from "./use-entry-photos";
 
 export function JournalFeed({
   entries,
   samples,
+  library,
   onEdit,
 }: {
   entries: Entry[];
+  library: PhotoLibrary;
   samples?: (Media & { src: string })[];
   onEdit: (entry: Entry) => void;
 }) {
-  const { photos, loading, error, retry } = useEntryPhotos(entries, samples);
+  const { photos, loading, error, retry } = library;
   const [reading, setReading] = useState<Entry | null>(null);
   const [selected, setSelected] = useState<Media | null>(null);
   const entryPhotos = (entry: Entry) =>

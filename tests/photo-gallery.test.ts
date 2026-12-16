@@ -6,7 +6,11 @@ import { PhotoGallery } from "../components/photo-gallery";
 
 it("shows only the photo grid without a calendar view", () => {
   const html = renderToStaticMarkup(
-    createElement(PhotoGallery, { entries: [], onOpen: () => {} }),
+    createElement(PhotoGallery, {
+      entries: [],
+      onOpen: () => {},
+      library: { photos: [], loading: true, error: "", retry: () => {} },
+    }),
   );
   expect(html).not.toContain("/photos/calendar");
   expect(html).not.toContain('aria-label="Photo view"');

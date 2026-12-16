@@ -5,6 +5,7 @@ const CACHE = "diary-private-media-v1";
 const MAX_BYTES = 256 * 1024 * 1024;
 const MAX_AGE = 90 * 24 * 60 * 60 * 1000;
 const pending = new Map<string, Promise<Blob>>();
+const saving = new Map<string, { blob: Blob; cachedAt: number }>();
 let generation = 0;
 let writes: Promise<void> = Promise.resolve();
 const keyFor = (entryId: string, mediaId: string) =>
@@ -18,7 +19,13 @@ async function cacheStore() {
   }
 }
 
-async function save(cache: Cache, key: string, blob: Blob, epoch: number) {
+async function save(
+  cache: Cache,
+  key: string,
+  blob: Blob,
+  epoch: number,
+  cachedAt: number,
+) {
   if (blob.size > MAX_BYTES || epoch !== generation) return;
   const records = await cache.keys();
   let size = blob.size;
@@ -46,7 +53,7 @@ async function save(cache: Cache, key: string, blob: Blob, epoch: number) {
       headers: {
         "Content-Type": blob.type || "application/octet-stream",
         "Content-Length": String(blob.size),
-        "X-Cached-At": String(Date.now()),
+        "X-Cached-At": String(cachedAt),
       },
     }),
   );
@@ -61,15 +68,20 @@ export function mediaBlob(entryId: string, mediaId: string): Promise<Blob> {
   if (existing) return existing;
   const epoch = generation;
   const request = (async () => {
-    const { url } = await api<{ url: string }>(
-      `entries/${entryId}/media/${mediaId}`,
-    );
+    // Disk reads can run alongside authorization; no bytes leave this function before it succeeds.
+    const [{ url }, original, { cache, cached }] = await Promise.all([
+      api<{ url: string }>(`entries/${entryId}/media/${mediaId}`),
+      local.getChunk(mediaId).catch(() => undefined),
+      cacheStore().then(async (cache) => ({
+        cache,
+        cached: await cache?.match(key).catch(() => undefined),
+      })),
+    ]);
     if (epoch !== generation) throw new Error("Media request cancelled.");
-    const original = await local.getChunk(mediaId).catch(() => undefined);
     if (original?.entryId === entryId && original.uploaded)
       return original.blob;
-    const cache = await cacheStore();
-    const cached = await cache?.match(key).catch(() => undefined);
+    const queued = saving.get(key);
+    if (queued && Date.now() - queued.cachedAt <= MAX_AGE) return queued.blob;
     if (
       cached &&
       Date.now() - Number(cached.headers.get("X-Cached-At")) <= MAX_AGE
@@ -80,8 +92,15 @@ export function mediaBlob(entryId: string, mediaId: string): Promise<Blob> {
     const blob = await response.blob();
     if (epoch !== generation) throw new Error("Media request cancelled.");
     if (cache) {
-      writes = writes.then(() => save(cache, key, blob, epoch)).catch(() => {});
-      await writes;
+      const item = { blob, cachedAt: Date.now() };
+      saving.set(key, item);
+      // Cache eviction and persistence must not hold up image display.
+      writes = writes
+        .then(() => save(cache, key, blob, epoch, item.cachedAt))
+        .catch(() => {});
+      void writes.then(() => {
+        if (saving.get(key) === item) saving.delete(key);
+      });
     }
     return blob;
   })();
@@ -97,6 +116,7 @@ export function mediaBlob(entryId: string, mediaId: string): Promise<Blob> {
 export async function clearMediaCache(entryId?: string) {
   generation++;
   pending.clear();
+  saving.clear();
   try {
     if (!entryId) {
       await caches.delete(CACHE);

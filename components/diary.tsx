@@ -44,6 +44,7 @@ import { EntryTypePicker } from "./entry-type-picker";
 import { HeaderSearch } from "./header-search";
 import { PhotoSelection } from "./photo-selection";
 import { ComposerActions, EntryComposer } from "./entry-composer";
+import { useEntryPhotos } from "./use-entry-photos";
 import { PhotoGallery } from "./photo-gallery";
 import { RouteSlider } from "./route-slider";
 import { JournalFeed } from "./journal-feed";
@@ -84,6 +85,7 @@ export default function Diary({
       audio: "",
       photos: [],
     });
+  const photoLibrary = useEntryPhotos(entries);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 721px)");
@@ -789,12 +791,20 @@ export default function Diary({
             </div>
           )}
           {view === "photos" && (
-            <PhotoGallery entries={entries} onOpen={open} />
+            <PhotoGallery
+              entries={entries}
+              library={photoLibrary}
+              onOpen={open}
+            />
           )}
           {view === "journal" && (
             <>
               {visible.length ? (
-                <JournalFeed entries={visible} onEdit={open} />
+                <JournalFeed
+                  entries={visible}
+                  library={photoLibrary}
+                  onEdit={open}
+                />
               ) : (
                 <div className="empty">
                   <BookOpen size={25} />

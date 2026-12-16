@@ -35,7 +35,7 @@ export function PrivatePhoto({
           observer.disconnect();
         }
       },
-      { rootMargin: "200px" },
+      { rootMargin: "400px" },
     );
     observer.observe(host.current);
     return () => observer.disconnect();
@@ -71,7 +71,7 @@ export function PrivatePhoto({
       width={130}
       height={130}
       unoptimized
-      loading="lazy"
+      loading="eager"
       decoding="async"
       style={{ objectFit: "cover" }}
       onLoad={() => setReady(true)}

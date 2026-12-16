@@ -5,12 +5,16 @@ vi.mock("../lib/local", () => ({ local: { getChunk: m.getChunk } }));
 import { clearMediaCache, mediaBlob } from "../lib/media-cache";
 let records: Map<string, Response>;
 let fetchMedia: ReturnType<typeof vi.fn>;
+let listMedia: ReturnType<typeof vi.fn>;
 beforeEach(async () => {
   vi.resetAllMocks();
   records = new Map();
   vi.stubGlobal("window", { location: { origin: "https://diary.example" } });
+  listMedia = vi.fn(async () =>
+    [...records.keys()].map((url) => new Request(url)),
+  );
   const cache = {
-    keys: async () => [...records.keys()].map((url) => new Request(url)),
+    keys: listMedia,
     match: async (key: string | Request) =>
       records.get(typeof key === "string" ? key : key.url)?.clone(),
     put: async (key: string, response: Response) => {
@@ -70,6 +74,7 @@ it("does not expose cached content when authorization fails", async () => {
 it("evicts entry bytes on deletion and all bytes on logout", async () => {
   await mediaBlob("one", "photo");
   await mediaBlob("two", "photo");
+  await vi.waitFor(() => expect(records.size).toBe(2));
   await clearMediaCache("one");
   expect(records.size).toBe(1);
   await clearMediaCache();
@@ -86,6 +91,7 @@ it("falls back to downloading if browser cache storage is unavailable", async ()
 it("expires downloaded bytes after ninety days", async () => {
   vi.useFakeTimers();
   await mediaBlob("entry", "photo");
+  await vi.waitFor(() => expect(records.size).toBe(1));
   vi.setSystemTime(Date.now() + 91 * 86400000);
   await mediaBlob("entry", "photo");
   expect(fetchMedia).toHaveBeenCalledTimes(2);
@@ -97,7 +103,7 @@ it("does not cache failed downloads and allows retry", async () => {
   );
   expect(records.size).toBe(0);
   await mediaBlob("entry", "photo");
-  expect(records.size).toBe(1);
+  await vi.waitFor(() => expect(records.size).toBe(1));
 });
 
 it("evicts oldest downloaded media to stay within the cache budget", async () => {
@@ -112,7 +118,7 @@ it("evicts oldest downloaded media to stay within the cache budget", async () =>
     }),
   );
   await mediaBlob("entry", "photo");
-  expect(records.has(key)).toBe(false);
+  await vi.waitFor(() => expect(records.has(key)).toBe(false));
   expect(records.size).toBe(1);
 });
 it("does not repopulate the cache with an in-flight download after logout", async () => {
@@ -133,4 +139,42 @@ it("does not repopulate the cache with an in-flight download after logout", asyn
   finish(new Response("photo"));
   await expect(request).rejects.toThrow("cancelled");
   expect(records.size).toBe(0);
+});
+
+it("displays downloaded bytes before cache housekeeping finishes and avoids repeat downloads", async () => {
+  let finish!: (keys: Request[]) => void;
+  listMedia.mockImplementationOnce(
+    () =>
+      new Promise<Request[]>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const blob = await mediaBlob("entry", "photo");
+  expect(await blob.text()).toBe("photo");
+  expect(records.size).toBe(0);
+  expect(await (await mediaBlob("entry", "photo")).text()).toBe("photo");
+  expect(fetchMedia).toHaveBeenCalledTimes(1);
+  expect(m.api).toHaveBeenCalledTimes(2);
+  finish([]);
+  await vi.waitFor(() => expect(records.size).toBe(1));
+});
+
+it("starts local cache reads while authorization is pending without releasing bytes early", async () => {
+  let authorize!: (value: { url: string }) => void;
+  m.api.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        authorize = resolve;
+      }),
+  );
+  let released = false;
+  const request = mediaBlob("entry", "photo").then((blob) => {
+    released = true;
+    return blob;
+  });
+  await vi.waitFor(() => expect(m.getChunk).toHaveBeenCalledWith("photo"));
+  expect(released).toBe(false);
+  expect(fetchMedia).not.toHaveBeenCalled();
+  authorize({ url: "https://r2.example/signed" });
+  expect(await (await request).text()).toBe("photo");
 });

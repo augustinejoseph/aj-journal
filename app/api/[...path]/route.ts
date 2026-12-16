@@ -2,7 +2,7 @@ import { auth } from "@/auth";
 import { allowed } from "@/lib/access";
 import { db } from "@/lib/db";
 import { entries, media, settings, users } from "@/lib/schema";
-import { and, eq, asc, desc, sql } from "drizzle-orm";
+import { and, eq, asc, desc, sql, getTableColumns } from "drizzle-orm";
 import { storage } from "@/lib/storage";
 import { storageDateKey } from "@/lib/dates";
 import { generate } from "@/lib/ai";
@@ -121,6 +121,22 @@ async function handle(
           .onConflictDoNothing();
         return Response.json({ id });
       }
+    }
+    if (p.length === 2 && p[1] === "photos" && method === "GET") {
+      return Response.json(
+        await database
+          .select(getTableColumns(media))
+          .from(media)
+          .innerJoin(entries, eq(media.entryId, entries.id))
+          .where(
+            and(
+              eq(entries.deleted, false),
+              eq(media.kind, "photo"),
+              eq(media.uploaded, true),
+            ),
+          )
+          .orderBy(desc(entries.createdAt), asc(media.sequence)),
+      );
     }
     const id = uuid.parse(p[1]);
     const [entry] = await database

@@ -5,23 +5,26 @@ import { Images } from "lucide-react";
 import Image from "next/image";
 import type { Entry, Media } from "@/lib/schema";
 import { PhotoViewer } from "./photo-viewer";
-import { useEntryPhotos } from "./use-entry-photos";
+import type { PhotoLibrary } from "./use-entry-photos";
 import { PrivatePhoto } from "./private-photo";
 
 export function PhotoGallery({
   entries,
   onOpen,
   samples,
+  library,
 }: {
   samples?: (Media & { src: string })[];
   entries: Entry[];
+  library: PhotoLibrary;
   onOpen: (entry: Entry) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
-  const { photos, loading, error, retry } = useEntryPhotos(entries, samples);
-  const livePhotos = photos.filter((photo) =>
-    entries.some((entry) => entry.id === photo.entryId && !entry.deleted),
+  const { photos, loading, error, retry } = library;
+  const entryIds = new Set(
+    entries.filter((entry) => !entry.deleted).map((entry) => entry.id),
   );
+  const livePhotos = photos.filter((photo) => entryIds.has(photo.entryId));
   function tile(photo: Media) {
     const entry = entries.find((entry) => entry.id === photo.entryId)!;
     return (
