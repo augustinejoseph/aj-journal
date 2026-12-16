@@ -1408,37 +1408,341 @@ audio {
   color: white;
   box-shadow: 0 6px 24px #24351f30;
 }
+/* The entry composer is a writing surface, with controls kept at its edges. */
 .entry-composer-dialog {
-  width: min(720px, calc(100% - 32px));
+  width: min(680px, calc(100% - 40px));
+  height: 560px;
   max-height: calc(100dvh - 48px);
   margin: auto;
-  padding: 28px;
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: var(--paper);
-  color: var(--ink);
-  overflow-y: auto;
+  padding: 0;
+  border: 1px solid #fff8;
+  border-radius: 18px;
+  background: #fffefb;
+  color: #343b32;
+  overflow: hidden;
+  box-shadow:
+    0 32px 100px #1f2d2633,
+    0 4px 16px #1f2d261a;
+}
+.entry-composer-dialog[open] {
+  display: flex;
+  flex-direction: column;
 }
 .entry-composer-dialog::backdrop {
-  background: #30372b66;
-  backdrop-filter: blur(4px);
+  background: #242e294d;
+  backdrop-filter: blur(5px);
+}
+.composer-header {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 32px 18px;
+}
+.composer-header h2 {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+.composer-close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: #7b8177;
+}
+.composer-close:hover {
+  background: #f0f1eb;
+  color: var(--ink);
+}
+.composer-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 0 32px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 .entry-composer-dialog .recorder {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
   margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
 }
-.entry-composer-dialog .modal-top {
+.entry-composer-dialog .composer-toolbar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 16px;
+  width: 100%;
+  padding: 0 0 20px;
+  margin: 0;
+  border-bottom: 1px solid #e9eae2;
+}
+.entry-composer-dialog .compose-options {
+  display: flex;
+  gap: 3px;
+  margin: 0;
+  padding: 4px;
+  border-radius: 9px;
+  background: #f0f1eb;
+}
+.entry-composer-dialog .compose-options .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #777e70;
+  font-size: 12px;
+  font-weight: 500;
+  box-shadow: none;
+}
+.entry-composer-dialog .compose-options .button[aria-pressed="true"] {
+  background: #fffefb;
+  color: #405537;
+  box-shadow: 0 1px 4px #24351f1a;
+}
+.composer-heading {
+  display: grid;
+  gap: 6px;
+}
+.entry-composer-dialog .entry-date-picker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #89917e;
+  font-size: 11px;
+}
+.entry-composer-dialog .entry-date-picker input {
+  width: 132px;
+  min-height: 28px;
+  padding: 2px 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #697160;
+  font-size: 12px;
+}
+.entry-composer-dialog .text-composer,
+.entry-composer-dialog .photo-composer {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  width: 100%;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  max-width: none;
+}
+.composer-field-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.entry-composer-dialog .composer-title-field,
+.entry-composer-dialog .composer-content-field {
+  display: block;
+  margin: 0;
+}
+.entry-composer-dialog .composer-title-field input {
+  width: 100%;
+  padding: 28px 0 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #343b32;
+  font:
+    32px/1.35 Georgia,
+    "Times New Roman",
+    serif;
+  letter-spacing: -0.6px;
+}
+.entry-composer-dialog .composer-title-field input::placeholder {
+  color: #a4a99b;
+  opacity: 1;
+}
+.entry-composer-dialog .composer-content-field textarea {
+  display: block;
+  width: 100%;
+  min-height: 245px;
+  padding: 6px 0 24px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #4f584a;
+  font-size: 15px;
+  line-height: 1.9;
+  resize: vertical;
+}
+.entry-composer-dialog .composer-content-field textarea::placeholder {
+  color: #92998a;
+  opacity: 1;
+}
+.entry-composer-dialog .composer-title-field input:focus-visible,
+.entry-composer-dialog .composer-content-field textarea:focus-visible {
+  outline: none;
+}
+.entry-composer-dialog .composer-title-field:focus-within,
+.entry-composer-dialog .composer-content-field:focus-within {
+  box-shadow: inset 0 -1px #a5b19c;
+}
+.entry-composer-dialog .composer-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  flex-shrink: 0;
+  margin: auto -32px 0;
+  padding: 18px 32px;
+  border-top: 1px solid #e9eae2;
+  background: #f8f9f3;
+}
+.composer-privacy {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #89917e;
+  font-size: 11px;
+}
+.composer-action-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+.entry-composer-dialog .composer-action-buttons .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 40px;
+  margin: 0;
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.entry-composer-dialog .composer-action-buttons .primary {
+  background: #465c3d;
+  color: #fff;
+  border: 1px solid #465c3d;
+}
+.entry-composer-dialog .composer-action-buttons .primary:disabled {
+  background: #dce2d4;
+  border-color: #dce2d4;
+  color: #7c8970;
+  opacity: 1;
+}
+.entry-composer-dialog .composer-action-buttons .outline {
+  order: -1;
+  border: 0;
+  background: transparent;
+  color: #7b8274;
+}
+.entry-composer-dialog .media-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 24px 0;
+}
+.entry-composer-dialog .media-actions .button {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 64px;
+  padding: 12px 16px;
+  border: 1px solid #e2e7db;
+  border-radius: 10px;
+  background: #f7f8f2;
+  color: #637656;
+  font-size: 13px;
+}
+.entry-composer-dialog .media-actions .button:hover {
+  background: #eef2e7;
+  border-color: #839776;
+}
+.entry-composer-dialog .media-actions .button svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.75;
+}
+.composer-media-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #eaf0e2;
+  color: #526b44;
+}
+.entry-composer-dialog .photo-selection {
+  padding-bottom: 8px;
+}
+.entry-composer-dialog .photo-selection:empty {
+  display: none;
+}
+.entry-composer-dialog .photo-composer .composer-content-field textarea,
+.entry-composer-dialog .photo-entry-composer .composer-content-field textarea {
+  min-height: 120px;
+}
+.entry-composer-dialog .record-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  padding: 48px 0 40px;
+}
+.entry-composer-dialog .record-button {
+  width: 82px;
+  height: 82px;
+  box-shadow: 0 0 0 10px #eff2e8;
+}
+.entry-composer-dialog .record-center h2 {
+  margin-top: 28px;
+  font:
+    15px Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.entry-composer-dialog .practical {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 0 0 28px;
+  text-align: center;
+  color: #89917e;
+  font-size: 12px;
 }
 .content {
   padding-bottom: 100px;
-}
-@media (hover: hover) {
-  .add-entry-fab:hover {
-    background: #43573b;
-  }
 }
 @media (max-width: 720px) {
   .add-entry-fab {
@@ -1449,116 +1753,38 @@ audio {
     padding: 15px;
   }
   .entry-composer-dialog {
-    padding: 20px;
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+    border-radius: 14px;
   }
-}
-
-/* A compact editor with one clear surface and distinct input modes. */
-.entry-composer-dialog {
-  width: min(600px, calc(100% - 32px));
-  padding: 24px;
-  border-radius: 18px;
-  box-shadow: 0 24px 80px #24351f30;
-}
-.entry-composer-dialog .modal-top {
-  margin-bottom: 20px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid var(--line);
-}
-.entry-composer-dialog .modal-top h2 {
-  font-size: 25px;
-  letter-spacing: -0.5px;
-}
-.entry-composer-dialog .compose-options {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 4px;
-  margin-bottom: 20px;
-  border-radius: 10px;
-  background: var(--card);
-}
-.entry-composer-dialog .compose-options .button {
-  min-width: 0;
-  gap: 6px;
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  border-radius: 7px;
-  padding: 9px;
-  min-height: 42px;
-}
-.entry-composer-dialog .compose-options .button[aria-pressed="true"] {
-  background: var(--paper);
-  color: var(--green);
-  box-shadow: 0 1px 4px #24351f12;
-}
-.entry-composer-dialog .entry-date-picker {
-  justify-content: space-between;
-  font-size: 12px;
-  color: var(--muted);
-  margin-bottom: 20px;
-}
-.entry-composer-dialog .entry-date-picker input {
-  background: var(--paper);
-  font-size: 13px;
-}
-.entry-composer-dialog .text-composer {
-  gap: 16px;
-}
-.entry-composer-dialog .text-composer label,
-.entry-composer-dialog .photo-composer label {
-  font-size: 12px;
-  color: var(--muted);
-  gap: 7px;
-}
-.entry-composer-dialog .text-composer input,
-.entry-composer-dialog .text-composer textarea,
-.entry-composer-dialog .photo-composer input,
-.entry-composer-dialog .photo-composer textarea {
-  padding: 12px 14px;
-  border-radius: 9px;
-  background: var(--paper);
-  color: var(--ink);
-  font-size: 14px;
-}
-.entry-composer-dialog .text-composer textarea {
-  min-height: 200px;
-}
-.entry-composer-dialog .text-composer > button {
-  justify-self: end;
-  min-width: 112px;
-  margin-top: 4px;
-}
-.entry-composer-dialog .media-actions {
-  margin: 0;
-  padding: 20px 0;
-  gap: 12px;
-}
-.entry-composer-dialog .media-actions .button {
-  flex: 1;
-}
-.entry-composer-dialog .photo-composer {
-  padding: 16px 0 0;
-  border-top: 1px solid var(--line);
-}
-.entry-composer-dialog .record-center {
-  padding: 24px 0;
-}
-.entry-composer-dialog .record-center h2 {
-  font:
-    14px Arial,
-    sans-serif;
-  margin-top: 16px;
-  font-variant-numeric: tabular-nums;
-}
-.entry-composer-dialog .practical {
-  margin: 16px 0 0;
-  font-size: 11px;
-}
-@media (max-width: 720px) {
-  .entry-composer-dialog {
-    padding: 20px;
+  .composer-header {
+    padding: 20px 20px 16px;
+  }
+  .composer-body {
+    padding: 0 20px;
+  }
+  .entry-composer-dialog .composer-toolbar {
+    flex-wrap: wrap;
+    gap: 14px;
+  }
+  .entry-composer-dialog .compose-options {
+    flex: 1 0 100%;
+  }
+  .entry-composer-dialog .compose-options .button {
+    flex: 1;
+    min-height: 38px;
+  }
+  .entry-composer-dialog .composer-title-field input {
+    font-size: 28px;
+    padding-top: 24px;
+  }
+  .entry-composer-dialog .composer-content-field textarea {
+    min-height: 210px;
+    font-size: 16px;
+  }
+  .entry-composer-dialog .composer-actions {
+    margin: auto -20px 0;
+    padding: 16px 20px;
   }
 }
 
@@ -1598,23 +1824,6 @@ audio {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 20px;
-}
-.entry-composer-dialog .composer-toolbar .compose-options {
-  flex: 1;
-  margin: 0;
-}
-.entry-composer-dialog .composer-toolbar .entry-date-picker {
-  display: grid;
-  gap: 3px;
-  flex-shrink: 0;
-  margin: 0;
-  font-size: 10px;
-  line-height: 1.2;
-}
-.entry-composer-dialog .composer-toolbar .entry-date-picker input {
-  padding: 6px 8px;
-  min-height: 32px;
-  max-width: 148px;
 }
 .photo-selection {
   display: grid;
@@ -1786,16 +1995,6 @@ audio {
     flex-wrap: wrap;
     gap: 12px;
   }
-  .entry-composer-dialog .composer-toolbar .compose-options {
-    flex-basis: 100%;
-  }
-  .entry-composer-dialog .composer-toolbar .entry-date-picker {
-    display: flex;
-    justify-content: space-between;
-    width: 100%;
-    align-items: center;
-    font-size: 12px;
-  }
   .photo-selection {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1812,4 +2011,28 @@ audio {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 4px;
+}
+.entry-composer-dialog .media-actions {
+  flex-wrap: wrap;
+}
+.photo-upload-progress {
+  display: grid;
+  flex: 1 0 100%;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.photo-upload-progress progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--green);
 }

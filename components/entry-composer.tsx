@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { Plus, X } from "lucide-react";
+import { LockKeyhole, Plus, X } from "lucide-react";
 
 export function EntryComposer({
   open,
@@ -9,12 +9,14 @@ export function EntryComposer({
   onClose,
   locked = false,
   children,
+  datePicker,
 }: {
   open: boolean;
   onOpen: () => void;
   onClose: () => void;
   locked?: boolean;
   children: ReactNode;
+  datePicker?: ReactNode;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -41,10 +43,13 @@ export function EntryComposer({
         }}
         onClose={onClose}
       >
-        <div className="modal-top">
-          <h2 id="new-entry-title">New entry</h2>
+        <div className="composer-header">
+          <div className="composer-heading">
+            <h2 id="new-entry-title">New entry</h2>
+            {datePicker}
+          </div>
           <button
-            className="sidebar-toggle"
+            className="composer-close"
             aria-label="Close new entry"
             disabled={locked}
             onClick={onClose}
@@ -52,8 +57,19 @@ export function EntryComposer({
             <X size={20} />
           </button>
         </div>
-        {children}
+        <div className="composer-body">{children}</div>
       </dialog>
     </>
+  );
+}
+
+export function ComposerActions({ children }: { children: ReactNode }) {
+  return (
+    <div className="composer-actions">
+      <span className="composer-privacy">
+        <LockKeyhole size={13} /> Just for you
+      </span>
+      <div className="composer-action-buttons">{children}</div>
+    </div>
   );
 }

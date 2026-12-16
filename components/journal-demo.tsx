@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowUpRight,
   BookOpen,
   Images,
   PanelLeft,
@@ -14,7 +15,7 @@ import type { Entry, Media } from "@/lib/schema";
 import { EntryTypePicker, type EntryType } from "./entry-type-picker";
 import { PhotoSelection } from "./photo-selection";
 import { dateKey, entryTimestamp } from "@/lib/dates";
-import { EntryComposer } from "./entry-composer";
+import { ComposerActions, EntryComposer } from "./entry-composer";
 import { PhotoGallery } from "./photo-gallery";
 import { EntryCard } from "./entry-card";
 
@@ -217,12 +218,9 @@ export function JournalDemo({
       <EntryComposer
         open={composerOpen}
         onOpen={() => setComposerOpen(true)}
-        onClose={() => setComposerOpen(false)}
-      >
-        <div className="composer-toolbar">
-          <EntryTypePicker value={entryType} onChange={setEntryType} preview />
+        datePicker={
           <label className="entry-date-picker">
-            Date
+            Entry date
             <input
               type="date"
               required
@@ -231,6 +229,11 @@ export function JournalDemo({
               onChange={(event) => setEntryDate(event.target.value)}
             />
           </label>
+        }
+        onClose={() => setComposerOpen(false)}
+      >
+        <div className="composer-toolbar">
+          <EntryTypePicker value={entryType} onChange={setEntryType} preview />
         </div>
         <input
           ref={photoInput}
@@ -244,29 +247,8 @@ export function JournalDemo({
             event.target.value = "";
           }}
         />
-        {entryType === "photo" && (
-          <>
-            <div className="media-actions">
-              <button
-                className="button outline"
-                onClick={() => photoInput.current?.click()}
-              >
-                <ImagePlus size={16} />
-                {files.length ? "Add photos" : "Choose photos"}
-              </button>
-            </div>
-            <PhotoSelection
-              files={files}
-              onRemove={(index) =>
-                setFiles((previous) =>
-                  previous.filter((_, position) => position !== index),
-                )
-              }
-            />
-          </>
-        )}
         <form
-          className="text-composer"
+          className={`text-composer ${entryType === "photo" ? "photo-entry-composer" : ""}`}
           onSubmit={(event) => {
             event.preventDefault();
             if (
@@ -309,9 +291,34 @@ export function JournalDemo({
             setActive(entry);
           }}
         >
-          <label>
-            Title (optional)
+          {entryType === "photo" && (
+            <>
+              <div className="media-actions">
+                <button
+                  type="button"
+                  className="button ghost"
+                  onClick={() => photoInput.current?.click()}
+                >
+                  <span className="composer-media-icon" aria-hidden="true">
+                    <ImagePlus size={20} />
+                  </span>
+                  Add photos
+                </button>
+              </div>
+              <PhotoSelection
+                files={files}
+                onRemove={(index) =>
+                  setFiles((previous) =>
+                    previous.filter((_, position) => position !== index),
+                  )
+                }
+              />
+            </>
+          )}
+          <label className="composer-title-field">
+            <span className="composer-field-label">Title (optional)</span>
             <input
+              placeholder="Give today a title…"
               value={draft.title}
               maxLength={200}
               onChange={(event) =>
@@ -319,25 +326,27 @@ export function JournalDemo({
               }
             />
           </label>
-          <label>
-            Entry
+          <label className="composer-content-field">
+            <span className="composer-field-label">Entry</span>
             <textarea
               required={entryType === "text"}
-              placeholder="Write your entry…"
+              placeholder="Start anywhere. What would you like to remember?"
               value={draft.body}
               onChange={(event) =>
                 setDraft({ ...draft, body: event.target.value })
               }
             />
           </label>
-          <button
-            className="button primary"
-            disabled={
-              entryType === "photo" ? !files.length : !draft.body.trim()
-            }
-          >
-            Save entry
-          </button>
+          <ComposerActions>
+            <button
+              className="button primary"
+              disabled={
+                entryType === "photo" ? !files.length : !draft.body.trim()
+              }
+            >
+              Save entry <ArrowUpRight size={16} />
+            </button>
+          </ComposerActions>
         </form>
       </EntryComposer>
       {active && (

@@ -4,10 +4,13 @@ import { local, LocalSession, LocalChunk } from "./local";
 import { Entry, Media } from "./schema";
 import { transcribe } from "./transcription";
 const uploads = new Map<string, Promise<void>>();
-export function uploadChunk(c: LocalChunk): Promise<void> {
+export function uploadChunk(
+  c: LocalChunk,
+  onProgress?: (bytes: number) => void,
+): Promise<void> {
   const existing = uploads.get(c.id);
-  if (existing) return existing;
-  const request = performUpload(c);
+  if (existing) return existing.then(() => onProgress?.(c.blob.size));
+  const request = performUpload(c, onProgress);
   uploads.set(c.id, request);
   void request
     .finally(() => {
@@ -16,7 +19,10 @@ export function uploadChunk(c: LocalChunk): Promise<void> {
     .catch(() => {});
   return request;
 }
-async function performUpload(c: LocalChunk) {
+async function performUpload(
+  c: LocalChunk,
+  onProgress?: (bytes: number) => void,
+) {
   const result = await api<{ url: string | null; uploaded: boolean }>(
     `entries/${c.entryId}/media`,
     "POST",
@@ -31,11 +37,26 @@ async function performUpload(c: LocalChunk) {
   if (!result.uploaded) {
     let response: Response;
     try {
-      response = await fetch(result.url!, {
-        method: "PUT",
-        body: c.blob,
-        headers: { "Content-Type": c.blob.type },
-      });
+      response = onProgress
+        ? await new Promise<Response>((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("PUT", result.url!);
+            xhr.setRequestHeader("Content-Type", c.blob.type);
+            xhr.upload.onprogress = (event) => {
+              if (event.lengthComputable)
+                onProgress(Math.min(c.blob.size, event.loaded));
+            };
+            xhr.onload = () =>
+              resolve(new Response(null, { status: xhr.status }));
+            xhr.onerror = () => reject(new Error("Upload failed"));
+            xhr.onabort = () => reject(new Error("Upload aborted"));
+            xhr.send(c.blob);
+          })
+        : await fetch(result.url!, {
+            method: "PUT",
+            body: c.blob,
+            headers: { "Content-Type": c.blob.type },
+          });
     } catch {
       throw new Error(
         `Cloud upload could not connect. Check your connection and R2 CORS: allow ${window.location.origin} with PUT and Content-Type. Media remains on this device.`,
@@ -46,6 +67,7 @@ async function performUpload(c: LocalChunk) {
     await api(`entries/${c.entryId}/media/${c.id}`, "POST", {});
   }
   await local.chunk({ ...c, uploaded: true });
+  onProgress?.(c.blob.size);
 }
 export async function syncSession(s: LocalSession) {
   try {

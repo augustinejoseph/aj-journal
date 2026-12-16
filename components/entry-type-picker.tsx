@@ -1,5 +1,5 @@
 "use client";
-import { ImagePlus, Mic, PenLine } from "lucide-react";
+import { Images, Mic, PenLine } from "lucide-react";
 import { Button } from "./ui/button";
 
 export type EntryType = "text" | "audio" | "photo";
@@ -20,12 +20,12 @@ export function EntryTypePicker({
         [
           ["text", "Text", PenLine],
           ["audio", "Audio", Mic],
-          ["photo", "Photos", ImagePlus],
+          ["photo", "Photos", Images],
         ] as const
       ).map(([type, label, Icon]) => (
         <Button
           key={type}
-          variant={value === type ? "default" : "outline"}
+          variant="ghost"
           aria-pressed={value === type}
           disabled={disabled || (preview && type === "audio")}
           title={

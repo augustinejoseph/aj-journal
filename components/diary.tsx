@@ -45,7 +45,7 @@ import { JournalCalendar } from "./calendar";
 import { EntryTypePicker } from "./entry-type-picker";
 import { Dropdown } from "./ui/dropdown";
 import { PhotoSelection } from "./photo-selection";
-import { EntryComposer } from "./entry-composer";
+import { ComposerActions, EntryComposer } from "./entry-composer";
 import { PhotoGallery } from "./photo-gallery";
 import { EntryCard } from "./entry-card";
 export default function Diary({
@@ -106,6 +106,7 @@ export default function Diary({
   const textEntryId = useRef<string | null>(null);
   const [inputStream, setInputStream] = useState<MediaStream | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoProgress, setPhotoProgress] = useState<number | null>(null);
   const [photoDraft, setPhotoDraft] = useState<{
     files: File[];
     title: string;
@@ -482,6 +483,7 @@ export default function Diary({
   ) {
     setPhotoBusy(true);
     const job = photoQueue.current.then(async () => {
+      setPhotoProgress(null);
       // Persist every selected image before attempting network operations.
       const existing = await local.chunks(entryId);
       let server: Media[] =
@@ -528,7 +530,22 @@ export default function Diary({
         chunk.sequence = reconciled++;
         await local.chunk(chunk);
       }
-      for (const chunk of chunks) await uploadChunk(chunk);
+      const totalBytes = chunks.reduce(
+        (total, chunk) => total + chunk.blob.size,
+        0,
+      );
+      let uploadedBytes = 0;
+      setPhotoProgress(0);
+      for (const chunk of chunks) {
+        await uploadChunk(chunk, (bytes) => {
+          setPhotoProgress(
+            totalBytes
+              ? Math.floor(((uploadedBytes + bytes) / totalBytes) * 100)
+              : 100,
+          );
+        });
+        uploadedBytes += chunk.blob.size;
+      }
       const detail = await api<Entry & { media: Media[] }>(
         `entries/${entryId}`,
       );
@@ -1076,6 +1093,19 @@ export default function Diary({
       <EntryComposer
         open={composerOpen}
         onOpen={() => setComposerOpen(true)}
+        datePicker={
+          <label className="entry-date-picker">
+            Entry date
+            <input
+              type="date"
+              required
+              max={dateKey(new Date())}
+              value={entryDate}
+              disabled={busy || recording || photoBusy}
+              onChange={(event) => setEntryDate(event.target.value)}
+            />
+          </label>
+        }
         onClose={() => setComposerOpen(false)}
         locked={recording || busy || photoBusy}
       >
@@ -1091,17 +1121,6 @@ export default function Diary({
               onChange={setComposeMode}
               disabled={busy || recording || photoBusy}
             />
-            <label className="entry-date-picker">
-              Date
-              <input
-                type="date"
-                required
-                max={dateKey(new Date())}
-                value={entryDate}
-                disabled={busy || recording || photoBusy}
-                onChange={(event) => setEntryDate(event.target.value)}
-              />
-            </label>
           </div>
           {composeMode === "text" && (
             <form
@@ -1111,9 +1130,10 @@ export default function Diary({
                 void saveText();
               }}
             >
-              <label>
-                Title (optional)
+              <label className="composer-title-field">
+                <span className="composer-field-label">Title (optional)</span>
                 <input
+                  placeholder="Give today a title…"
                   maxLength={200}
                   value={textDraft.title}
                   disabled={busy}
@@ -1125,10 +1145,10 @@ export default function Diary({
                   }
                 />
               </label>
-              <label>
-                Entry
+              <label className="composer-content-field">
+                <span className="composer-field-label">Entry</span>
                 <textarea
-                  placeholder="Write your entry…"
+                  placeholder="Start anywhere. What would you like to remember?"
                   maxLength={200000}
                   rows={7}
                   value={textDraft.body}
@@ -1141,12 +1161,14 @@ export default function Diary({
                   }
                 />
               </label>
-              <Button
-                type="submit"
-                disabled={busy || photoBusy || !textDraft.body.trim()}
-              >
-                {busy ? "Saving…" : "Save entry"}
-              </Button>
+              <ComposerActions>
+                <Button
+                  type="submit"
+                  disabled={busy || photoBusy || !textDraft.body.trim()}
+                >
+                  {busy ? "Saving…" : "Save entry"} <ArrowUpRight size={16} />
+                </Button>
+              </ComposerActions>
             </form>
           )}
           {composeMode === "audio" && (
@@ -1178,7 +1200,7 @@ export default function Diary({
           {(composeMode === "photo" || recording) && (
             <div className="media-actions">
               <Button
-                variant="outline"
+                variant="ghost"
                 disabled={photoBusy || (busy && !recording)}
                 onClick={() =>
                   choosePhotos(
@@ -1187,10 +1209,13 @@ export default function Diary({
                   )
                 }
               >
-                <Camera size={16} /> Camera
+                <span className="composer-media-icon" aria-hidden="true">
+                  <Camera size={20} />
+                </span>{" "}
+                Take photo
               </Button>
               <Button
-                variant="outline"
+                variant="ghost"
                 disabled={photoBusy || (busy && !recording)}
                 onClick={() =>
                   choosePhotos(
@@ -1199,10 +1224,27 @@ export default function Diary({
                   )
                 }
               >
-                <ImagePlus size={15} />
-                {photoDraft?.files.length ? "Add photos" : "Choose photos"}
+                <span className="composer-media-icon" aria-hidden="true">
+                  <ImagePlus size={20} />
+                </span>
+                Add photos
               </Button>
-              {photoBusy && <span role="status">Saving photos…</span>}
+              {photoBusy && (
+                <div className="photo-upload-progress" role="status">
+                  <span>
+                    {photoProgress === null
+                      ? "Preparing photos…"
+                      : photoProgress === 100
+                        ? "Upload complete · finalizing…"
+                        : `Uploading photos · ${photoProgress}%`}
+                  </span>
+                  <progress
+                    aria-label="Photo upload"
+                    max={100}
+                    value={photoProgress ?? undefined}
+                  />
+                </div>
+              )}
             </div>
           )}
           {composeMode === "photo" && photoDraft && (
@@ -1223,9 +1265,10 @@ export default function Diary({
                   )
                 }
               />
-              <label>
-                Title (optional)
+              <label className="composer-title-field">
+                <span className="composer-field-label">Title (optional)</span>
                 <input
+                  placeholder="Give today a title…"
                   maxLength={200}
                   value={photoDraft.title}
                   onChange={(e) =>
@@ -1236,9 +1279,10 @@ export default function Diary({
                   }
                 />
               </label>
-              <label>
-                Text (optional)
+              <label className="composer-content-field">
+                <span className="composer-field-label">Text (optional)</span>
                 <textarea
+                  placeholder="The story behind these photos…"
                   maxLength={200000}
                   value={photoDraft.body}
                   onChange={(e) =>
@@ -1246,19 +1290,25 @@ export default function Diary({
                   }
                 />
               </label>
-              <Button
-                disabled={photoBusy || !photoDraft.files.length}
-                onClick={() =>
-                  void createPhotoEntry().catch((error: Error) =>
-                    setError(error.message),
-                  )
-                }
-              >
-                Save photo entry
-              </Button>
-              <Button variant="outline" onClick={() => setPhotoDraft(null)}>
-                Cancel
-              </Button>
+              <ComposerActions>
+                <Button
+                  disabled={photoBusy || !photoDraft.files.length}
+                  onClick={() =>
+                    void createPhotoEntry().catch((error: Error) =>
+                      setError(error.message),
+                    )
+                  }
+                >
+                  Save photo entry
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={photoBusy}
+                  onClick={() => setPhotoDraft(null)}
+                >
+                  Clear
+                </Button>
+              </ComposerActions>
             </div>
           )}
         </section>
@@ -1419,7 +1469,22 @@ export default function Diary({
                 <ImagePlus size={15} />
                 Choose photos
               </Button>
-              {photoBusy && <span role="status">Saving photos…</span>}
+              {photoBusy && (
+                <div className="photo-upload-progress" role="status">
+                  <span>
+                    {photoProgress === null
+                      ? "Preparing photos…"
+                      : photoProgress === 100
+                        ? "Upload complete · finalizing…"
+                        : `Uploading photos · ${photoProgress}%`}
+                  </span>
+                  <progress
+                    aria-label="Photo upload"
+                    max={100}
+                    value={photoProgress ?? undefined}
+                  />
+                </div>
+              )}
             </div>
             {mediaUrls.audio && <audio controls src={mediaUrls.audio} />}
             <div className="photos">

@@ -218,3 +218,49 @@ it("coalesces concurrent upload attempts to avoid duplicate R2 PUTs", async () =
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(m.chunk).toHaveBeenCalledTimes(1);
 });
+
+it("reports actual uploaded photo bytes", async () => {
+  m.api.mockResolvedValue({ uploaded: false, url: "https://storage.example" });
+  const progress = vi.fn();
+  const xhr = {
+    open: vi.fn(),
+    setRequestHeader: vi.fn(),
+    upload: { onprogress: null as unknown },
+    status: 200,
+    onload: null as unknown,
+    send: vi.fn(() => {
+      (xhr.upload.onprogress as (event: unknown) => void)({
+        lengthComputable: true,
+        loaded: 2,
+      });
+      expect(progress).toHaveBeenLastCalledWith(2);
+      expect(m.chunk).not.toHaveBeenCalled();
+      (xhr.onload as () => void)();
+    }),
+  };
+  vi.stubGlobal(
+    "XMLHttpRequest",
+    class {
+      constructor() {
+        return xhr;
+      }
+    },
+  );
+  await uploadChunk(
+    {
+      id: "photo",
+      entryId: "entry",
+      sequence: 0,
+      kind: "photo",
+      blob: new Blob(["photo"]),
+      uploaded: false,
+    },
+    progress,
+  );
+  expect(xhr.open).toHaveBeenCalledWith("PUT", "https://storage.example");
+  expect(progress).toHaveBeenLastCalledWith(5);
+  expect(m.api).toHaveBeenCalledWith("entries/entry/media/photo", "POST", {});
+  expect(m.chunk).toHaveBeenCalledWith(
+    expect.objectContaining({ uploaded: true }),
+  );
+});
