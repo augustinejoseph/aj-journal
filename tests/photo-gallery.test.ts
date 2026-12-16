@@ -13,6 +13,11 @@ it("offers two named photo views and starts in the ungrouped grid", () => {
     /<a(?=[^>]*href="\/photos")(?=[^>]*aria-current="page")[^>]*>.*?All photos/,
   );
   expect(html).toContain('role="status"');
+  expect(html).toContain('type="radio"');
+  expect(html).toMatch(
+    /<input(?=[^>]*value="photos")(?=[^>]*checked="")[^>]*>/,
+  );
+  expect(html).toContain("With stories");
   expect(html).not.toContain("<img");
 });
 
@@ -33,6 +38,9 @@ it("renders local sample photos and entry titles without loading private media",
   }
   expect(html).not.toContain("/_next/image");
   expect(html).not.toContain("Loading your photos");
+  expect(html).toContain('class="photo-grid photo-thumbnails"');
+  expect(html).not.toContain('class="photo-caption"');
+  expect(html).not.toContain('class="photo-story"');
 });
 
 it("links the demo calendar and journal without leaving sample routes", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import {
   CalendarDays,
   ChevronLeft,
@@ -28,6 +28,8 @@ export function PhotoGallery({
   entries: Entry[];
   onOpen: (entry: Entry) => void;
 }) {
+  const viewId = useId();
+  const [view, setView] = useState<"photos" | "stories">("photos");
   const [month, setMonth] = useState(() => new Date());
   const [photos, setPhotos] = useState<Media[]>(samples ?? []);
   const [loading, setLoading] = useState(!samples);
@@ -98,20 +100,22 @@ export function PhotoGallery({
         ) : (
           <PrivatePhoto entryId={photo.entryId} mediaId={photo.id} />
         )}
-        <button
-          className="photo-caption"
-          onClick={() => onOpen(entry)}
-          title="Open journal entry"
-        >
-          {entry.title || "Untitled moment"}
-          <span>
-            {new Date(entry.createdAt).toLocaleDateString("en", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-            })}
-          </span>
-        </button>
+        {mode === "calendar" && (
+          <button
+            className="photo-caption"
+            onClick={() => onOpen(entry)}
+            title="Open journal entry"
+          >
+            {entry.title || "Untitled moment"}
+            <span>
+              {new Date(entry.createdAt).toLocaleDateString("en", {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              })}
+            </span>
+          </button>
+        )}
       </div>
     );
   }
@@ -142,6 +146,28 @@ export function PhotoGallery({
           </Link>
         </div>
       </div>
+      {mode === "all" && (
+        <fieldset className="gallery-display">
+          <legend className="composer-field-label">Gallery display</legend>
+          {(
+            [
+              ["photos", "Photos only"],
+              ["stories", "With stories"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value}>
+              <input
+                type="radio"
+                name={viewId}
+                value={value}
+                checked={view === value}
+                onChange={() => setView(value)}
+              />
+              {label}
+            </label>
+          ))}
+        </fieldset>
+      )}
       {loading ? (
         <p className="gallery-message" role="status">
           Loading your photos…
@@ -153,7 +179,44 @@ export function PhotoGallery({
         </div>
       ) : mode === "all" ? (
         livePhotos.length ? (
-          <div className="photo-grid">{livePhotos.map(tile)}</div>
+          view === "photos" ? (
+            <div className="photo-grid photo-thumbnails">
+              {livePhotos.map(tile)}
+            </div>
+          ) : (
+            <div className="photo-stories">
+              {entries
+                .filter((entry) =>
+                  livePhotos.some((photo) => photo.entryId === entry.id),
+                )
+                .map((entry) => (
+                  <article className="photo-story" key={entry.id}>
+                    <div className="photo-story-heading">
+                      <h3>
+                        <button onClick={() => onOpen(entry)}>
+                          {entry.title || "Untitled moment"}
+                        </button>
+                      </h3>
+                      <time dateTime={new Date(entry.createdAt).toISOString()}>
+                        {new Date(entry.createdAt).toLocaleDateString("en", {
+                          day: "numeric",
+                          month: "short",
+                          year: "numeric",
+                        })}
+                      </time>
+                    </div>
+                    {entry.body && (
+                      <p className="photo-story-body">{entry.body}</p>
+                    )}
+                    <div className="photo-grid photo-thumbnails">
+                      {livePhotos
+                        .filter((photo) => photo.entryId === entry.id)
+                        .map(tile)}
+                    </div>
+                  </article>
+                ))}
+            </div>
+          )
         ) : (
           <div className="empty">
             <Images size={28} />
