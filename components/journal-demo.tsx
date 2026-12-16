@@ -17,7 +17,10 @@ import { PhotoSelection } from "./photo-selection";
 import { dateKey, entryTimestamp } from "@/lib/dates";
 import { ComposerActions, EntryComposer } from "./entry-composer";
 import { PhotoGallery } from "./photo-gallery";
-import { EntryCard } from "./entry-card";
+import { RouteSlider } from "./route-slider";
+import { HeaderSearch } from "./header-search";
+import { EcosystemMenu } from "./ecosystem-menu";
+import { JournalFeed } from "./journal-feed";
 
 const stories = [
   [
@@ -60,11 +63,10 @@ const stories = [
 
 export function JournalDemo({
   view = "photos",
-  mode = "all",
 }: {
   view?: "journal" | "photos";
-  mode?: "all" | "calendar";
 }) {
+  const [query, setQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [composerOpen, setComposerOpen] = useState(false);
   const [entryType, setEntryType] = useState<EntryType>("text");
@@ -163,7 +165,7 @@ export function JournalDemo({
             </span>
             <div className="account-details">
               <strong>Demo account</strong>
-              <span>Local preview</span>
+              <span>LOCAL DEMO</span>
             </div>
             <Link
               className="account-logout"
@@ -187,34 +189,40 @@ export function JournalDemo({
           >
             <PanelLeft size={21} />
           </button>
-          <span className="breadcrumb">
-            {view === "photos" ? "Photos" : "Journal"}
-          </span>
-          <span className="pill">LOCAL DEMO</span>
+
+          <span className="header-title">Journal</span>
+          <div className="header-actions">
+            <HeaderSearch query={query} onChange={setQuery} />
+            <EcosystemMenu />
+          </div>
         </header>
         <div className="content">
           {view === "photos" ? (
             <PhotoGallery
-              mode={mode}
-              basePath="/demo/photos"
-              entries={samples.entries}
+              entries={samples.entries.filter((entry) =>
+                `${entry.title} ${entry.body}`
+                  .toLowerCase()
+                  .includes(query.toLowerCase()),
+              )}
               samples={samples.photos}
               onOpen={setActive}
             />
           ) : (
             <>
-              <div className="feed-toolbar">
-                <h2>
-                  Journal <span>{samples.entries.length}</span>
-                </h2>
-              </div>
-              {samples.entries.map((entry) => (
-                <EntryCard key={entry.id} e={entry} onOpen={setActive} />
-              ))}
+              <JournalFeed
+                entries={samples.entries.filter((entry) =>
+                  `${entry.title} ${entry.body}`
+                    .toLowerCase()
+                    .includes(query.toLowerCase()),
+                )}
+                samples={samples.photos}
+                onEdit={setActive}
+              />
             </>
           )}
         </div>
       </main>
+      <RouteSlider view={view} demo />
       <EntryComposer
         open={composerOpen}
         onOpen={() => setComposerOpen(true)}
@@ -371,10 +379,42 @@ export function JournalDemo({
                 <X size={20} />
               </button>
             </div>
-            <p>{active.body}</p>
-            <p className="entry-tags">
-              {active.tags.map((tag) => `#${tag}`).join(" · ")}
-            </p>
+            <form
+              className="demo-entry-editor"
+              onSubmit={(event) => {
+                event.preventDefault();
+                setSamples((previous) => ({
+                  ...previous,
+                  entries: previous.entries.map((entry) =>
+                    entry.id === active.id ? active : entry,
+                  ),
+                }));
+                setActive(null);
+              }}
+            >
+              <label>
+                Title
+                <input
+                  value={active.title}
+                  maxLength={200}
+                  onChange={(event) =>
+                    setActive({ ...active, title: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Caption
+                <textarea
+                  value={active.body}
+                  onChange={(event) =>
+                    setActive({ ...active, body: event.target.value })
+                  }
+                />
+              </label>
+              <button className="button primary" type="submit">
+                Save changes
+              </button>
+            </form>
           </section>
         </div>
       )}

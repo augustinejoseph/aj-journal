@@ -5,13 +5,20 @@ import { mediaBlob } from "@/lib/media-cache";
 export function PrivatePhoto({
   entryId,
   mediaId,
+  onClick,
+  passive = false,
+  alt = "Diary attachment",
 }: {
   entryId: string;
   mediaId: string;
+  onClick?: () => void;
+  passive?: boolean;
+  alt?: string;
 }) {
   const host = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false),
     [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState(false);
   const [url, setUrl] = useState(""),
     [error, setError] = useState(false);
   const key = `${entryId}/media/${mediaId}`;
@@ -53,12 +60,38 @@ export function PrivatePhoto({
   }, [key, entryId, mediaId, visible, attempt]);
   function retry() {
     setError(false);
+    setReady(false);
     setUrl("");
     setAttempt((value) => value + 1);
   }
+  const image = url ? (
+    <Image
+      src={url}
+      alt={alt}
+      width={130}
+      height={130}
+      unoptimized
+      loading="lazy"
+      decoding="async"
+      style={{ objectFit: "cover" }}
+      onLoad={() => setReady(true)}
+      onError={() => setError(true)}
+    />
+  ) : null;
   return (
-    <div ref={host} className="private-photo">
-      {error ? (
+    <div
+      ref={host}
+      className="private-photo"
+      data-loading={!ready && !error}
+      aria-busy={!ready && !error}
+    >
+      {passive ? (
+        error ? (
+          <span>Photo unavailable</span>
+        ) : (
+          image || <span className="composer-field-label">Loading photo…</span>
+        )
+      ) : error ? (
         <button
           onClick={() => {
             retry();
@@ -67,21 +100,17 @@ export function PrivatePhoto({
           Retry photo
         </button>
       ) : url ? (
-        <a href={url} target="_blank" rel="noreferrer">
-          <Image
-            src={url}
-            alt="Diary attachment"
-            width={130}
-            height={130}
-            unoptimized
-            loading="lazy"
-            decoding="async"
-            style={{ objectFit: "cover" }}
-            onError={() => setError(true)}
-          />
-        </a>
+        <button
+          type="button"
+          onClick={
+            onClick ?? (() => window.open(url, "_blank", "noopener,noreferrer"))
+          }
+          aria-label={`Open ${alt}`}
+        >
+          {image}
+        </button>
       ) : (
-        <span>Loading photo…</span>
+        <span className="composer-field-label">Loading photo…</span>
       )}
     </div>
   );

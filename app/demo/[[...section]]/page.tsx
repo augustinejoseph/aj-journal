@@ -10,10 +10,6 @@ export default async function DemoPage({
   if (!section) redirect("/demo/photos");
   const route = section.join("/");
   if (!["journal", "photos", "photos/calendar"].includes(route)) notFound();
-  return (
-    <JournalDemo
-      view={route === "journal" ? "journal" : "photos"}
-      mode={route === "photos/calendar" ? "calendar" : "all"}
-    />
-  );
+  if (route === "photos/calendar") redirect("/demo/photos");
+  return <JournalDemo view={route === "journal" ? "journal" : "photos"} />;
 }

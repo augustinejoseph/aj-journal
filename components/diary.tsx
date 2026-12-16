@@ -8,9 +8,7 @@ import {
   PanelLeft,
   PanelLeftClose,
   Square,
-  Search,
   BookOpen,
-  CalendarDays,
   RefreshCw,
   Settings,
   ArrowUpRight,
@@ -43,11 +41,12 @@ import {
 import { dateKey, entryTimestamp } from "@/lib/dates";
 import { JournalCalendar } from "./calendar";
 import { EntryTypePicker } from "./entry-type-picker";
-import { Dropdown } from "./ui/dropdown";
+import { HeaderSearch } from "./header-search";
 import { PhotoSelection } from "./photo-selection";
 import { ComposerActions, EntryComposer } from "./entry-composer";
 import { PhotoGallery } from "./photo-gallery";
-import { EntryCard } from "./entry-card";
+import { RouteSlider } from "./route-slider";
+import { JournalFeed } from "./journal-feed";
 export default function Diary({
   email,
   name,
@@ -72,7 +71,6 @@ export default function Diary({
     [sessions, setSessions] = useState<LocalSession[]>([]),
     [query, setQuery] = useState(""),
     [date, setDate] = useState(""),
-    [tag, setTag] = useState(""),
     [month, setMonth] = useState(new Date()),
     [busy, setBusy] = useState(false),
     [message, updateMessage] = useState(""),
@@ -595,12 +593,10 @@ export default function Diary({
     }
     await refresh();
   }
-  const tags = Array.from(new Set(entries.flatMap((e) => e.tags))).sort();
   const visible = entries.filter(
     (e) =>
       !e.deleted &&
       (!date || dateKey(new Date(e.createdAt)) === date) &&
-      (!tag || e.tags.includes(tag)) &&
       `${e.title} ${e.body} ${e.transcript}`
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -715,22 +711,6 @@ export default function Diary({
             .map((e) => dateKey(new Date(e.createdAt)))}
           onNavigate={() => router.push("/journal")}
         />
-        <div className="tag-list">
-          <div className="eyebrow">TAGS</div>
-          {tags.length ? (
-            tags.map((t) => (
-              <button
-                className={tag === t ? "tag active" : "tag"}
-                key={t}
-                onClick={() => setTag(tag === t ? "" : t)}
-              >
-                # {t}
-              </button>
-            ))
-          ) : (
-            <p>No tags yet.</p>
-          )}
-        </div>
         <div className="sidebar-bottom">
           <Link
             className="nav-item"
@@ -788,23 +768,14 @@ export default function Diary({
           >
             <PanelLeft size={21} />
           </button>
-          <span className="breadcrumb">
-            {view === "journal"
-              ? "Journal"
-              : view === "photos"
-                ? "Photos"
-                : view === "queue"
-                  ? "Processing queue"
-                  : "Settings"}
-          </span>
-          <div
-            style={{
-              display: "flex",
-              gap: 12,
-              alignItems: "center",
-              flexShrink: 0,
-            }}
-          >
+
+          <span className="header-title">Journal</span>
+          <div className="header-actions">
+            <HeaderSearch
+              query={query}
+              onChange={setQuery}
+              onOpen={() => router.push("/journal")}
+            />
             <EcosystemMenu />
           </div>
         </header>
@@ -818,60 +789,12 @@ export default function Diary({
             </div>
           )}
           {view === "photos" && (
-            <PhotoGallery
-              entries={entries}
-              onOpen={open}
-              mode={pathname === "/photos/calendar" ? "calendar" : "all"}
-            />
+            <PhotoGallery entries={entries} onOpen={open} />
           )}
           {view === "journal" && (
             <>
-              <div className="feed-toolbar">
-                <h2>
-                  Journal <span>{visible.length}</span>
-                </h2>
-                <div className="search">
-                  <Search size={16} />
-                  <input
-                    aria-label="Search entries"
-                    placeholder="Search entries"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </div>
-              </div>
-              <div className="filters">
-                <label>
-                  <CalendarDays size={15} />
-                  <input
-                    aria-label="Filter by date"
-                    type="date"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
-                  />
-                </label>
-                <Dropdown
-                  label="Filter by tag"
-                  value={tag}
-                  onChange={setTag}
-                  options={[
-                    { value: "", label: "All tags" },
-                    ...tags.map((value) => ({ value, label: value })),
-                  ]}
-                />
-                {(date || tag) && (
-                  <button
-                    onClick={() => {
-                      setDate("");
-                      setTag("");
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                )}
-              </div>
               {visible.length ? (
-                visible.map((e) => <EntryCard key={e.id} e={e} onOpen={open} />)
+                <JournalFeed entries={visible} onEdit={open} />
               ) : (
                 <div className="empty">
                   <BookOpen size={25} />
@@ -882,7 +805,7 @@ export default function Diary({
                   </h3>
                   <p>
                     {entries.length
-                      ? "Try a different word or clear your filters."
+                      ? "Try a different search or reset the sidebar date."
                       : "Tap + to write, record, or add photos."}
                   </p>
                 </div>
@@ -1090,6 +1013,7 @@ export default function Diary({
           )}
         </div>
       </main>
+      <RouteSlider view={view} />
       <EntryComposer
         open={composerOpen}
         onOpen={() => setComposerOpen(true)}

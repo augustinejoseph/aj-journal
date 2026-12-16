@@ -43,6 +43,11 @@ export function JournalCalendar({
           <ChevronRight size={16} />
         </button>
       </div>
+      {date && (
+        <button className="calendar-reset" onClick={() => setDate("")}>
+          Reset date · {date}
+        </button>
+      )}
       <div className="calendar-grid">
         {weekdays.map((d, i) => (
           <span key={i}>{d}</span>

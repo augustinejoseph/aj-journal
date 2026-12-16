@@ -4,20 +4,19 @@ import { expect, it } from "vitest";
 import { JournalDemo } from "../components/journal-demo";
 import { PhotoGallery } from "../components/photo-gallery";
 
-it("offers two named photo views and starts in the ungrouped grid", () => {
+it("shows only the photo grid without a calendar view", () => {
   const html = renderToStaticMarkup(
     createElement(PhotoGallery, { entries: [], onOpen: () => {} }),
   );
-  expect(html).toContain('href="/photos/calendar"');
-  expect(html).toMatch(
-    /<a(?=[^>]*href="\/photos")(?=[^>]*aria-current="page")[^>]*>.*?All photos/,
-  );
+  expect(html).not.toContain("/photos/calendar");
+  expect(html).not.toContain('aria-label="Photo view"');
   expect(html).toContain('role="status"');
-  expect(html).toContain('type="radio"');
-  expect(html).toMatch(
-    /<input(?=[^>]*value="photos")(?=[^>]*checked="")[^>]*>/,
-  );
-  expect(html).toContain("With stories");
+  expect(html).not.toContain('class="gallery-toolbar"');
+  expect(html).not.toContain('class="photo-count"');
+  expect(html).not.toContain('class="gallery-toggle"');
+  expect(html).toContain('aria-label="Loading photos"');
+  expect(html.match(/class="photo-tile photo-shimmer"/g)).toHaveLength(18);
+  expect(html).not.toContain('type="radio"');
   expect(html).not.toContain("<img");
 });
 
@@ -43,14 +42,32 @@ it("renders local sample photos and entry titles without loading private media",
   expect(html).not.toContain('class="photo-story"');
 });
 
-it("links the demo calendar and journal without leaving sample routes", () => {
+it("keeps navigation outside the header, icon search in the header, and journal cards uncluttered", () => {
   const html = renderToStaticMarkup(
-    createElement(JournalDemo, { mode: "calendar" }),
+    createElement(JournalDemo, { view: "journal" }),
   );
-  expect(html).toContain('href="/demo/journal"');
-  expect(html).toContain('href="/demo/photos"');
-  expect(html).toMatch(
-    /<a(?=[^>]*href="\/demo\/photos\/calendar")(?=[^>]*aria-current="page")[^>]*>/,
+  const header = html.match(/<header>([\s\S]*?)<\/header>/)?.[1] ?? "";
+  expect(header).not.toContain('aria-label="Journal and photos"');
+  expect(html).toContain('aria-label="Journal and photos"');
+  expect(header).toContain('aria-label="Search entries"');
+  expect(header).toContain('class="header-title">Journal</span>');
+  expect(html.match(/class="route-slider"/g)).toHaveLength(1);
+  expect(html).not.toContain("Your days");
+  expect(html).not.toContain('class="entry-date"');
+  expect(html).not.toContain('class="entry-tags"');
+  expect(html).not.toContain('class="filters"');
+  expect(html.match(/class="entry-card"/g)).toHaveLength(6);
+});
+
+it("shows fixed photo stacks on journal cards without nesting interactive controls", () => {
+  const html = renderToStaticMarkup(
+    createElement(JournalDemo, { view: "journal" }),
   );
-  expect(html).toContain('class="photo-calendar"');
+  expect(html.match(/class="entry-photo-stack"/g)).toHaveLength(6);
+  expect(html.match(/class="entry-stack-layer"/g)).toHaveLength(6);
+  const card =
+    html.match(/<button class="entry-card"[^>]*>([\s\S]*?)<\/button>/)?.[1] ??
+    "";
+  expect(card).toContain('class="entry-photo-stack"');
+  expect(card).not.toContain("<button");
 });
