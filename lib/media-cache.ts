@@ -60,7 +60,7 @@ async function save(
   if (epoch !== generation) await cache.delete(key);
 }
 
-// Reauthorize every read through the app; signing a URL makes no R2 request.
+// Online reads require authorization; offline reads use previously saved device bytes.
 // Only the bytes are cached, never signed URLs or authentication responses.
 export function mediaBlob(entryId: string, mediaId: string): Promise<Blob> {
   const key = keyFor(entryId, mediaId);
@@ -70,7 +70,12 @@ export function mediaBlob(entryId: string, mediaId: string): Promise<Blob> {
   const request = (async () => {
     // Disk reads can run alongside authorization; no bytes leave this function before it succeeds.
     const [{ url }, original, { cache, cached }] = await Promise.all([
-      api<{ url: string }>(`entries/${entryId}/media/${mediaId}`),
+      api<{ url: string }>(`entries/${entryId}/media/${mediaId}`).catch(
+        (error) => {
+          if (error instanceof TypeError) return { url: "" };
+          throw error;
+        },
+      ),
       local.getChunk(mediaId).catch(() => undefined),
       cacheStore().then(async (cache) => ({
         cache,
@@ -87,6 +92,10 @@ export function mediaBlob(entryId: string, mediaId: string): Promise<Blob> {
       Date.now() - Number(cached.headers.get("X-Cached-At")) <= MAX_AGE
     )
       return cached.blob();
+    if (!url)
+      throw new Error(
+        "This photo is not saved offline. Connect to download it.",
+      );
     const response = await fetch(url);
     if (!response.ok) throw new Error("Media download failed. Try again.");
     const blob = await response.blob();
@@ -130,3 +139,5 @@ export async function clearMediaCache(entryId?: string) {
     /* Storage can be unavailable in private browsing. */
   }
 }
+
+export const finishMediaCacheWrites = () => writes;

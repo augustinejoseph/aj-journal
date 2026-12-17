@@ -28,7 +28,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { Waveform } from "./waveform";
 import { PrivatePhoto } from "./private-photo";
 import { optimizePhoto, nextPhotoSequence } from "@/lib/photos";
-import { mediaBlob, clearMediaCache } from "@/lib/media-cache";
+import {
+  mediaBlob,
+  clearMediaCache,
+  finishMediaCacheWrites,
+} from "@/lib/media-cache";
+import { clearOfflineData } from "@/lib/offline";
 import { api } from "@/lib/api";
 import type { Entry, Media } from "@/lib/schema";
 import { local, LocalSession } from "@/lib/local";
@@ -219,7 +224,8 @@ export default function Diary({
             setMessage("Saving media to your private cloud…");
             try {
               await syncSession(s);
-              if (s.kind === "photo") await local.remove(s.id);
+              if (s.kind === "photo" || s.kind === "text")
+                await local.remove(s.id);
             } catch (error) {
               failures.push((error as Error).message);
             }
@@ -270,22 +276,97 @@ export default function Diary({
       setBusy(false);
     }
   }
+  const retryRef = useRef(retry);
+  useEffect(() => {
+    retryRef.current = retry;
+  });
+  useEffect(() => {
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+      void navigator.serviceWorker
+        .register("/sw.js")
+        .then(async () => {
+          const worker = (await navigator.serviceWorker.ready).active;
+          worker?.postMessage({
+            type: "CACHE_ROUTES",
+            assets: performance
+              .getEntriesByType("resource")
+              .map((entry) => entry.name),
+          });
+        })
+        .catch(() => {});
+    }
+    const offlineNavigate = (event: MouseEvent) => {
+      if (
+        navigator.onLine ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link = (event.target as Element).closest<HTMLAnchorElement>(
+        "a[href]",
+      );
+      if (
+        link &&
+        link.origin === location.origin &&
+        [
+          "/photos",
+          "/photos/calendar",
+          "/journal",
+          "/queue",
+          "/settings",
+        ].includes(link.pathname)
+      ) {
+        event.preventDefault();
+        event.stopPropagation();
+        location.assign(link.href);
+      }
+    };
+    document.addEventListener("click", offlineNavigate, true);
+    const reconnect = () => {
+      void retryRef.current();
+    };
+    window.addEventListener("online", reconnect);
+    const timer = setInterval(() => {
+      if (navigator.onLine) reconnect();
+    }, 60000);
+    if (navigator.onLine) reconnect();
+    return () => {
+      document.removeEventListener("click", offlineNavigate, true);
+      window.removeEventListener("online", reconnect);
+      clearInterval(timer);
+    };
+  }, []);
   async function saveText() {
     if (busy || recording || photoBusy || !textDraft.body.trim()) return;
     setBusy(true);
     setError("");
     textEntryId.current ??= crypto.randomUUID();
     try {
-      await api("entries", "POST", {
+      const session: LocalSession = {
         id: textEntryId.current,
-        kind: "text",
         createdAt: entryTimestamp(entryDate),
+        kind: "text",
+        stopped: true,
+        count: 0,
         title: textDraft.title,
         body: textDraft.body,
-      });
+      };
+      await local.session(session);
+      try {
+        await syncSession(session);
+        await local.remove(session.id);
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+      }
+      /* Saved locally before any network request. */
       textEntryId.current = null;
       setTextDraft({ title: "", body: "" });
-      setMessage("Entry saved.");
+      setMessage(
+        "Entry saved on this device. Pending entries sync when connected.",
+      );
       setComposerOpen(false);
       await refresh();
     } catch (error) {
@@ -744,6 +825,7 @@ export default function Diary({
             <form
               action={async () => {
                 await clearMediaCache();
+                await clearOfflineData();
                 await logout();
               }}
             >
@@ -850,11 +932,15 @@ export default function Diary({
                     <strong>
                       {s.kind === "photo"
                         ? "Photo entry on this device"
-                        : "Recording on this device"}
+                        : s.kind === "text"
+                          ? "Text entry on this device"
+                          : "Recording on this device"}
                     </strong>
                     <p>
-                      {new Date(s.createdAt).toLocaleString()} · {s.count} saved
-                      chunks
+                      {new Date(s.createdAt).toLocaleString()}
+                      {s.kind === "text"
+                        ? ` · ${s.title || s.body?.slice(0, 80) || "Pending entry"}`
+                        : ` · ${s.count} saved chunks`}
                     </p>
                   </div>
                   {!s.stopped ? (
@@ -984,6 +1070,39 @@ export default function Diary({
           )}
           {view === "settings" && (
             <section className="settings-card">
+              <h2>Offline photos</h2>
+              <p>
+                Viewed photos are saved automatically for up to 90 days, within
+                a 256 MB device cache. Download your library before going
+                offline; older photos may be replaced when the cache fills.
+              </p>
+              <Button
+                disabled={busy || recording || photoBusy}
+                onClick={async () => {
+                  setBusy(true);
+                  setError("");
+                  try {
+                    const photos = await api<Media[]>("entries/photos");
+                    for (const [index, photo] of photos.entries()) {
+                      setMessage(
+                        `Saving photo ${index + 1} of ${photos.length} for offline viewing…`,
+                      );
+                      await mediaBlob(photo.entryId, photo.id);
+                    }
+                    await finishMediaCacheWrites();
+                    setMessage(
+                      "Photo download finished. Photos within the device cache limit are available offline.",
+                    );
+                  } catch (error) {
+                    setError((error as Error).message);
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Save photos offline
+              </Button>
+              <hr />
               <h2>Writing model</h2>
               <p>
                 Transcripts are sent to OpenRouter. Photos are not analyzed.
@@ -1011,6 +1130,11 @@ export default function Diary({
               <p>{email}</p>
             </section>
           )}
+          <p role="status">
+            Offline access: previously opened entries and photos are saved on
+            this device. Pending entries sync while this app is open. Editing
+            and deleting require a connection.
+          </p>
           {(message || busy) && (
             <div className="status" role="status">
               {busy ? (

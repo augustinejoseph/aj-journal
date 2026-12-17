@@ -4,7 +4,7 @@ export type LocalSession = {
   createdAt: string;
   stopped: boolean;
   count: number;
-  kind?: "audio" | "photo";
+  kind?: "audio" | "photo" | "text";
   title?: string;
   body?: string;
 };

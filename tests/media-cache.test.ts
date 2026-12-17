@@ -178,3 +178,19 @@ it("starts local cache reads while authorization is pending without releasing by
   authorize({ url: "https://r2.example/signed" });
   expect(await (await request).text()).toBe("photo");
 });
+
+it("shows saved photos when the authorization request cannot reach the network", async () => {
+  await mediaBlob("entry", "photo");
+  await vi.waitFor(() => expect(records.size).toBe(1));
+  m.api.mockRejectedValue(new TypeError("Failed to fetch"));
+  expect(await (await mediaBlob("entry", "photo")).text()).toBe("photo");
+  expect(fetchMedia).toHaveBeenCalledTimes(1);
+});
+
+it("explains when a photo has not been downloaded before going offline", async () => {
+  m.api.mockRejectedValue(new TypeError("Failed to fetch"));
+  await expect(mediaBlob("entry", "missing")).rejects.toThrow(
+    "not saved offline",
+  );
+  expect(fetchMedia).not.toHaveBeenCalled();
+});

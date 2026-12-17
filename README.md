@@ -74,3 +74,9 @@ Run `npm run dev` and open `/demo` for sample journal text and bundled landscape
 Main navigation uses `/journal`, `/photos`, `/photos/calendar`, `/queue`, and `/settings`; `/` redirects to `/photos`. The authenticated shared layout preserves drafts and recordings between sections. Local sample routes are `/demo/journal`, `/demo/photos`, and `/demo/photos/calendar`; `/demo` redirects to its photo grid. Unknown demo paths return 404.
 
 Create entries with the floating + button. The composer opens in a dialog from any section; the journal page displays saved entries.
+
+### Offline use
+
+In a production build over HTTPS (or localhost), opening the authenticated journal prepares its pages and assets for offline reloads. Previously loaded journal lists, photo lists, and entry details remain readable without a connection. Viewed photos are cached automatically; **Settings → Save photos offline** downloads library photos before travel. The media cache holds up to 256 MB for 90 days, so large libraries may exceed device coverage. Browser storage eviction can also remove saved content.
+
+New text entries, recordings, and selected photos are saved on the device before upload. Keep or reopen the app to sync: it retries on reconnect and every minute while online; **Retry all** remains available. Audio transcription and writing need their existing network/model resources. Editing, deleting, account settings, and first-time downloads require a connection. Sign-out clears offline pages, journal responses, and downloaded media; pending local recordings/uploads remain recoverable on the device.

@@ -78,6 +78,7 @@ export async function syncSession(s: LocalSession) {
       title: s.title,
       body: s.body,
     });
+    if (s.kind === "text") return;
     const chunks = await local.chunks(s.id);
     for (const c of chunks.sort((a, b) => a.sequence - b.sequence)) {
       if (!c.uploaded) await uploadChunk(c);

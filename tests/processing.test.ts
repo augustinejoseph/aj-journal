@@ -264,3 +264,26 @@ it("reports actual uploaded photo bytes", async () => {
     expect.objectContaining({ uploaded: true }),
   );
 });
+
+it("syncs an offline text entry without sealing it as audio", async () => {
+  m.api.mockResolvedValue({});
+  await syncSession({
+    id: "text-entry",
+    createdAt: "2026-12-17T00:00:00Z",
+    kind: "text",
+    stopped: true,
+    count: 0,
+    title: "Offline day",
+    body: "Saved on the train.",
+  });
+  expect(m.api).toHaveBeenCalledTimes(1);
+  expect(m.api).toHaveBeenCalledWith(
+    "entries",
+    "POST",
+    expect.objectContaining({
+      id: "text-entry",
+      kind: "text",
+      body: "Saved on the train.",
+    }),
+  );
+});
