@@ -28,3 +28,12 @@ Automated request tests use mocked persistence. Separately, all four SQL migrati
 
 
 Final checks on 2026-12-17: `npm run lint`, `npm run typecheck`, `npm test` (140 tests across18 files), and `npm run build` all passed. Android builds, nine JVM tests, lint and instrumentation compilation passed; instrumentation/S24/live integration were not executed. Both repositories retain uncommitted source changes for review.
+
+
+## Browser authorization fix and presentation — 2026-12-17
+
+The user reported “Invalid origin” after submitting the browser authorization form. The connect response used `Referrer-Policy: no-referrer`, which makes browser form POSTs send `Origin: null`. The confirmation GET now uses `same-origin`; the POST still requires the exact request origin, and null/missing/cross-origin values remain forbidden. Pages containing a single-use code retain `no-referrer` and `private, no-store`.
+
+Connect, successful return, callback fallback and errors share a compact paper/green page with serif headings, subtle borders, responsive spacing, light/dark colors, visible keyboard focus and 48px controls. The return-to-app action is primary; the private single-use code and supported-link instructions are under an expandable fallback. CSP allows only the hashed inline style, blocks scripts/framing, and limits forms to the same origin.
+
+Validation: all 146 Vitest tests, lint, type checking and production build passed. An isolated local Chrome session reproduced `Origin: null` under the old policy and the expected origin under the fixed policy using a real form submission. Desktop (1200px) and phone (390px), including dark mode, had no horizontal overflow and controls above 48px; phone screenshots were inspected. This fixture used synthetic codes and no Google session or database. The fix is not deployed here; repeat the real S24 browser authorization after deploying these backend changes. No Android rebuild or database migration is needed for this fix.

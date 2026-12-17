@@ -29,3 +29,8 @@ AJ Journal follows AJ Library's quiet green palette, paper surfaces, subtle bord
 - Start the journal toolbar directly below the header without the old composer gap; keep entry spacing and metadata compact.
 - Replace native selects with the theme-aware disclosure dropdown: checked selection, outside-click/Escape dismissal, and focus restoration. Keep date inputs native.
 - Place the signed-in name, email, avatar (initial fallback), and icon-only sign-out action at the bottom of the sidebar. The demo uses a labeled local account with an exit-preview link.
+
+
+## Android authorization
+
+Use the same paper/green palette, serif functional headings, restrained borders and comfortable spacing for the browser connect/return/error screens. Keep authorization scope and connection duration concise. Present one primary authorization/return action and a quiet cancel link. Hide manual code fallback under a disclosure. Support phone widths, system light/dark, visible keyboard focus and 48px controls; no decorative taglines.

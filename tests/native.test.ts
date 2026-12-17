@@ -14,7 +14,7 @@ import {
   nativeIdentity,
 } from "@/lib/native-auth";
 import { GET, PATCH, POST } from "@/app/api/native/[...path]/route";
-import { POST as authorize } from "@/app/native/connect/route";
+import { GET as connect, POST as authorize } from "@/app/native/connect/route";
 const context = (path: string[]) => ({ params: Promise.resolve({ path }) });
 const token = "a".repeat(43);
 const device = {
@@ -263,4 +263,89 @@ it("pages tombstones and media manifests without per-entry requests", async () =
   expect(page.entries[0].media[0].id).toBe("media");
   expect(page.entries[1].deleted).toBe(true);
   expect(select).toHaveBeenCalledTimes(3);
+});
+
+it("keeps a browser form origin while protecting authorization pages from caching and framing", async () => {
+  mocks.auth.mockResolvedValue({ user: { email: device.email } });
+  const response = await connect(
+    new Request(
+      `https://journal.example/native/connect?challenge=${token}&state=${token}`,
+    ),
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Referrer-Policy")).toBe("same-origin");
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+  expect(response.headers.get("Content-Security-Policy")).toContain(
+    "frame-ancestors 'none'",
+  );
+  expect(response.headers.get("Content-Security-Policy")).toContain(
+    "form-action 'self'",
+  );
+  const body = await response.text();
+  const style = body.match(/<style>([\s\S]*?)<\/style>/)![1];
+  const { createHash } = await import("node:crypto");
+  expect(response.headers.get("Content-Security-Policy")).toContain(
+    `style-src 'sha256-${createHash("sha256").update(style).digest("base64")}'`,
+  );
+  expect(body).toContain('action="/native/connect"');
+  expect(body).toContain('name="challenge" value="' + token + '"');
+  expect(body).toContain('name="state" value="' + token + '"');
+});
+it.each([null, "null", "https://evil.example"])(
+  "rejects untrusted browser origin %s before issuing a grant",
+  async (origin) => {
+    const response = await authorize(
+      new Request("https://journal.example/native/connect", {
+        method: "POST",
+        headers: origin === null ? {} : { origin },
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(mocks.auth).not.toHaveBeenCalled();
+    expect(mocks.db).not.toHaveBeenCalled();
+  },
+);
+it("authorizes a same-origin owner form and keeps the code off referrers", async () => {
+  mocks.auth.mockResolvedValue({ user: { email: device.email } });
+  const values = vi.fn().mockResolvedValue(undefined);
+  setDatabase({
+    delete: () => ({ where: async () => undefined }),
+    insert: () => ({ values }),
+  });
+  const response = await authorize(
+    new Request("https://journal.example/native/connect", {
+      method: "POST",
+      headers: { origin: "https://journal.example" },
+      body: new URLSearchParams({ challenge: token, state: token }),
+    }),
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+  const body = await response.text();
+  expect(body).toContain("Return to Android app");
+  expect(body).toContain("<details>");
+  expect(values.mock.calls[0][0]).toMatchObject({
+    email: device.email,
+    challenge: token,
+    state: token,
+  });
+  expect(values.mock.calls[0][0].hash).toHaveLength(64);
+});
+it("renders the callback with the same private return screen and rejects injected values", async () => {
+  const { GET: callback } = await import("@/app/native/callback/route");
+  const response = await callback(
+    new Request(
+      `https://journal.example/native/callback?code=${token}&state=${token}`,
+    ),
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
+  expect(await response.text()).toContain("Return to Android app");
+  const invalid = await callback(
+    new Request(
+      "https://journal.example/native/callback?code=%3Cscript%3E&state=bad",
+    ),
+  );
+  expect(invalid.status).toBe(400);
+  expect(await invalid.text()).not.toContain("<script>");
 });
