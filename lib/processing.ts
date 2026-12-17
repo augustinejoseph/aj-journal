@@ -1,3 +1,4 @@
+import { joinAudioSegments } from "./audio-segments";
 import { mediaBlob } from "./media-cache";
 import { api } from "./api";
 import { local, LocalSession, LocalChunk } from "./local";
@@ -134,7 +135,7 @@ export async function processEntry(
       }
       progress("Preparing audio…");
       const transcript = await transcribe(
-        new Blob(blobs, { type: chunks[0]?.mime }),
+        await joinAudioSegments(blobs, chunks[0]?.mime),
         progress,
       );
       if (!transcript.trim())

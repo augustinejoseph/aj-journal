@@ -88,6 +88,7 @@ export function JournalDemo({
     const entries = stories.map(([title, body, , day], index): Entry => ({
       id: `demo-${index}`,
       userId: null,
+      nativeVersion: 0,
       createdAt: new Date(now.getFullYear(), now.getMonth(), day, 9, 30),
       kind: "photo",
       title,

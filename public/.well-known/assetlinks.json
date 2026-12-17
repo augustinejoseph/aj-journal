@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.aj.apps.dev",
+      "sha256_cert_fingerprints": ["42:A8:95:64:13:B8:D6:3D:F7:1D:8A:C9:18:D4:FD:1A:BD:38:57:EC:83:60:24:6E:F7:E4:7F:8A:AF:62:BB:2F"]
+    }
+  }
+]

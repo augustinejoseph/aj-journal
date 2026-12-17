@@ -16,3 +16,7 @@ These files describe the checked-in implementation. They do not prove that exter
 ## Ecosystem launcher
 
 Cross-app architecture and integration instructions: [AJ launcher documentation](../../aj-app-launcher/agent-artifacts/README.md) (local workspace; remote repository creation pending). Local canonical source is the sibling aj-app-launcher/agent-artifacts directory. The public menu grants no application access.
+
+## Native Android
+
+[Native Android contracts and setup](native-android.md) describes the additive migration, browser authorization/PKCE, device revocation, app links, sync and WAV compatibility. Server source is prepared; no production migration or deployment was performed.

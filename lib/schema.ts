@@ -21,6 +21,7 @@ export const entries = pgTable("entries", {
   userId: text().references(() => users.id),
   createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   kind: text().$type<"audio" | "photo" | "text">().notNull().default("audio"),
+  nativeVersion: integer().notNull().default(0),
   title: text().notNull().default("Untitled recording"),
   body: text().notNull().default(""),
   transcript: text().notNull().default(""),
@@ -60,3 +61,25 @@ export const settings = pgTable("settings", {
 });
 export type Entry = typeof entries.$inferSelect;
 export type Media = typeof media.$inferSelect;
+
+// Native device credentials are opaque, scoped to Journal and stored only as hashes.
+export const nativeCodes = pgTable("native_codes", {
+  hash: text().primaryKey(),
+  challenge: text().notNull(),
+  state: text().notNull(),
+  email: text().notNull(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+});
+export const nativeDevices = pgTable("native_devices", {
+  id: uuid().primaryKey(),
+  tokenHash: text().notNull().unique(),
+  email: text().notNull(),
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+  revoked: boolean().notNull().default(false),
+});
+
+export const nativeLimits = pgTable("native_limits", {
+  key: text().primaryKey(),
+  window: timestamp({ withTimezone: true }).notNull(),
+  hits: integer().notNull(),
+});

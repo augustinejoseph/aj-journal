@@ -1,4 +1,5 @@
 "use client";
+import { joinAudioSegments } from "@/lib/audio-segments";
 import { EcosystemMenu } from "./ecosystem-menu";
 import { useEffect, useRef, useState, useCallback } from "react";
 import {
@@ -529,9 +530,10 @@ export default function Diary({
       if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
       audioUrl.current = blobs.length
         ? URL.createObjectURL(
-            new Blob(blobs, {
-              type: active.media.find((m) => m.kind === "audio")?.mime,
-            }),
+            await joinAudioSegments(
+              blobs,
+              active.media.find((m) => m.kind === "audio")?.mime,
+            ),
           )
         : "";
       setMediaUrls({ audio: audioUrl.current, photos: [] });

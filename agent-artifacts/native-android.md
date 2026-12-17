@@ -1,0 +1,30 @@
+# Native Android Journal contracts — 2026-12-17
+
+Source changes only. No production migration, deployment or real account/media operation was performed.
+
+Android defaults to `https://journal.ajoseph.dev`. Before connecting it, apply the new additive `0003_native_devices` migration with the existing deployment process, then deploy this source. Back up the database and test migration/upgrade on staging first. Existing browser authentication, same-origin checks and Google owner policy remain in place.
+
+## Authorization
+
+Android opens `/native/connect?challenge=<S256>&state=<random>` in the browser. The existing Google login and owner allowlist authorize a confirmation form. A same-origin POST issues a random, five-minute code, stored only as a hash and bound to the PKCE challenge/state. The owner chooses **Return to Android app**, opening `/native/callback?code=...&state=...`; Android verifies the exact host/path and its stored state. A paste-code fallback uses the same PKCE exchange. Neither path gives browser cookies to Android.
+
+`POST /api/native/exchange` with `{code, verifier, state}` consumes the code using atomic DELETE RETURNING, then issues an opaque 30-day Journal credential. Device credentials are stored as hashes server-side and encrypted using Android Keystore on the device. Expired/invalid credentials block sync without discarding records. Android rotates credentials during sync in their last seven days; **Reconnect** reauthorizes if required. `POST /api/native/rotate` rotates a credential using compare-and-swap, invalidating its predecessor; `POST /api/native/revoke` revokes it. An expired/already revoked credential can be removed locally. Sign-out offers sync first, local retention or explicit permanent local discard. Offline sign-out cannot confirm revocation and leaves the connection intact.
+
+`public/.well-known/assetlinks.json` contains this workstation's existing **development** certificate and `com.aj.apps.dev`. Serve it at `https://journal.ajoseph.dev/.well-known/assetlinks.json`. It is a public certificate fingerprint, never a private signing key. Release `com.aj.apps` needs its eventual release certificate in an additional association; no release key was generated. Do not treat a debug association as release signing setup.
+
+## Sync and media
+
+Bearer-only `/api/native/...` routes do not accept browser cookies. Every request rechecks expiry, revocation and the existing owner allowlist. Database-backed rate limits allow 120 exchanges/minute globally, 10 owner authorization codes/minute and 600 API requests/minute/device. Rate buckets persist across serverless instances. Tokens must only be sent to the configured HTTPS origin; signed private media URLs receive no token.
+
+`GET snapshot?after=<UUID>` returns up to 20 entries plus `next`, ordered by UUID, including purged deletion tombstones. Each page includes the ordered media manifest without downloading bytes or making one metadata request per entry. Android repeats the full paged snapshot on each sync. This intentionally avoids a timestamp high-water mark that can miss a late transaction. A change behind the current page is caught on the next full sync; this is a full snapshot protocol, not an incremental feed. Pending local records take precedence over pulls.
+
+Native entry/media creation, confirmation, sealing and deletion reuse existing domain handlers. Stable entry and media UUIDs and ordered chunks make retries idempotent. Each media object is at most 25 MB. Native audio is 16 kHz mono PCM16 WAV checkpoints; the website's WAV-aware join strips repeated headers, while its existing MediaRecorder path retains the original bytes. Native recordings mark transcription/writing complete without generating either; manual text remains editable. Browser recording/transcription behavior is unchanged.
+
+`PATCH entries/:id` requires `{baseVersion, title, body, tags}`. The additive `nativeVersion` trigger increments for title/body/tags/deletion changes from either client. Conditional updates reject concurrent changes with 409; identical desired-state retries are acknowledged after a lost response. Android retains a conflict copy with new stable identities. `DELETE entries/:id` requires `{baseVersion}` and tombstones before media cleanup. Cleanup/provider failures remain retryable. Local Trash retains downloaded originals; **Restore as new entry** uses a new entry/media identity because the server's original tombstone must never be revived. Media absent from the device cannot be restored after server deletion.
+
+## Validation boundary
+
+Automated request tests use mocked persistence. Separately, all four SQL migrations and tests/native-migration.sql passed against a temporary isolated PostgreSQL17 instance, including version conflicts, one-use authorization codes and rotation replay checks. The generated schema snapshot reports no remaining drift. They do not establish live PostgreSQL migration, Google consent, R2 transfer, Android app-link verification, Keystore behavior, background WorkManager execution or S24 recording behavior. See the Android repository's validation and device protocol for those acceptance gates.
+
+
+Final checks on 2026-12-17: `npm run lint`, `npm run typecheck`, `npm test` (140 tests across18 files), and `npm run build` all passed. Android builds, nine JVM tests, lint and instrumentation compilation passed; instrumentation/S24/live integration were not executed. Both repositories retain uncommitted source changes for review.
