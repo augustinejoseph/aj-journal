@@ -30,7 +30,7 @@ export async function GET(req: Request) {
   // A form POST needs a real Origin; no-referrer makes browsers send Origin: null.
   return nativePage(
     "Connect Android",
-    `<p>Allow AJ Apps for Android to access your private Journal.</p><ul><li>Read and edit your entries.</li><li>Upload and download photos and recordings.</li></ul><p class="muted">Approve only if you started sign-in in the Android app. This connection lasts 30 days. Signing out in the app revokes it.</p><form method="post" action="/native/connect"><input type="hidden" name="challenge" value="${data.data.challenge}"><input type="hidden" name="state" value="${data.data.state}"><div class="actions"><button type="submit">Authorize Android app</button><a class="secondary" href="/">Cancel</a></div></form>`,
+    `<p>Allow AJ Apps for Android to access your private Journal.</p><ul><li>Read and edit your entries.</li><li>Upload and download photos and recordings.</li></ul><p class="muted">Approve only if you started sign-in in the Android app. This connection lasts 30 days. Signing out in the app revokes it.</p><form data-authorize method="post" action="/native/connect"><input type="hidden" name="challenge" value="${data.data.challenge}"><input type="hidden" name="state" value="${data.data.state}"><div class="actions"><button type="submit" data-idle="Authorize Android app"><span class="spinner" aria-hidden="true"></span><span data-label>Authorize Android app</span></button><a class="secondary" href="/">Cancel</a></div></form><p class="status" role="status" aria-live="polite"></p>`,
     200,
     "same-origin",
   );

@@ -56,3 +56,8 @@ Run `npm run dev` and open `http://localhost:3000/demo`. It redirects to `/demo/
 Sample JPEGs are bundled under `public/demo/` (three Unsplash landscapes, reused across six entries). They load directly with unoptimized Next.js Image; avoid reintroducing an image-optimizer dependency for this preview. Tests assert direct URLs, six thumbnails, calendar links, and absence of decorative copy. Private journal photos retain their authenticated media-cache path.
 
 For route changes, regenerate Next.js types with `npx next typegen`. Removed routes can leave stale generated validators under `.next/dev/types`; regenerate or clear generated types if TypeScript still references deleted pages. Follow the installed Next.js documentation and `AGENTS.md` before changing routing APIs.
+
+
+## Required loading and feedback states
+
+Follow [Loading, placeholders and feedback](loading-states.md) for all new or changed UI: real pending states, contextual loaders, layout-preserving placeholders/skeletons, restrained shimmers where useful, explicit empty/error/retry states, accessibility and reduced motion. Never substitute sample content for private data or hide usable cached content during refresh.

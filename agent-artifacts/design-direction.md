@@ -34,3 +34,8 @@ AJ Journal follows AJ Library's quiet green palette, paper surfaces, subtle bord
 ## Android authorization
 
 Use the same paper/green palette, serif functional headings, restrained borders and comfortable spacing for the browser connect/return/error screens. Keep authorization scope and connection duration concise. Present one primary authorization/return action and a quiet cancel link. Hide manual code fallback under a disclosure. Support phone widths, system light/dark, visible keyboard focus and 48px controls; no decorative taglines.
+
+
+## Required loading and feedback states
+
+Follow [Loading, placeholders and feedback](loading-states.md) for all new or changed UI: real pending states, contextual loaders, layout-preserving placeholders/skeletons, restrained shimmers where useful, explicit empty/error/retry states, accessibility and reduced motion. Never substitute sample content for private data or hide usable cached content during refresh.

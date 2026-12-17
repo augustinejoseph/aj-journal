@@ -54,3 +54,8 @@ Tests include access/route/processing/AI regressions, date handling, media cache
 - Auth.js remains beta; Vitest emits a non-failing config-loader notice. No fresh dependency/security audit was performed in this UI update.
 
 See `../VALIDATION.md` for remaining external/device acceptance checks. Never infer production readiness from a successful local build.
+
+
+## Authentication loading and UI requirements
+
+Google sign-in, Android browser authorization, and return-to-app actions now provide contextual pending feedback; authorization prevents duplicate submission and resets on browser back/forward navigation. Return-to-app fallback recovers instead of claiming Android success. All new or changed UI must follow [loading-states.md](loading-states.md), including placeholders/skeletons/shimmers where appropriate, cached-data refresh, accessible/reduced-motion progress, and distinct empty/error/retry states. Source checks: 148 tests, lint, type checking and production build pass; isolated Chrome authorization loading/recovery checks pass. Production deployment/live Google acceptance remains pending for this follow-up.

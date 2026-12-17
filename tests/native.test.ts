@@ -287,6 +287,12 @@ it("keeps a browser form origin while protecting authorization pages from cachin
   expect(response.headers.get("Content-Security-Policy")).toContain(
     `style-src 'sha256-${createHash("sha256").update(style).digest("base64")}'`,
   );
+  const script = body.match(/<script>([\s\S]*?)<\/script>/)![1];
+  expect(response.headers.get("Content-Security-Policy")).toContain(
+    `script-src 'sha256-${createHash("sha256").update(script).digest("base64")}'`,
+  );
+  expect(body).toContain("data-authorize");
+  expect(body).toContain('role="status"');
   expect(body).toContain('action="/native/connect"');
   expect(body).toContain('name="challenge" value="' + token + '"');
   expect(body).toContain('name="state" value="' + token + '"');
@@ -323,6 +329,9 @@ it("authorizes a same-origin owner form and keeps the code off referrers", async
   expect(response.headers.get("Referrer-Policy")).toBe("no-referrer");
   const body = await response.text();
   expect(body).toContain("Return to Android app");
+  expect(body).toContain(`href="intent://journal/native/callback?code=`);
+  expect(body).toContain(`&amp;state=${token}#Intent;scheme=ajjournal;end"`);
+  expect(body).not.toContain('href="/native/callback');
   expect(body).toContain("<details>");
   expect(values.mock.calls[0][0]).toMatchObject({
     email: device.email,
@@ -343,9 +352,9 @@ it("renders the callback with the same private return screen and rejects injecte
   expect(await response.text()).toContain("Return to Android app");
   const invalid = await callback(
     new Request(
-      "https://journal.example/native/callback?code=%3Cscript%3E&state=bad",
+      "https://journal.example/native/callback?code=%3Cimg%20src=x%20onerror=alert(1)%3E&state=bad",
     ),
   );
   expect(invalid.status).toBe(400);
-  expect(await invalid.text()).not.toContain("<script>");
+  expect(await invalid.text()).not.toContain("<img");
 });

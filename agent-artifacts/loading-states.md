@@ -1,0 +1,15 @@
+# Loading, placeholders and feedback
+
+Apply these requirements whenever building or changing Journal web or Android screens. Include the pending, loaded, empty and failed states in the implementation; do not defer them as visual polish. Follow the existing paper/green design and shared components.
+
+- Initial data or media: reserve the expected content size with neutral placeholders/skeletons. Use a subtle shimmer only when the layout is known and the wait is noticeable. Photo placeholders preserve thumbnail aspect ratios. Never fill private screens with sample entries or invented counts.
+- Short actions such as sign-in, authorization, save, upload and retry: keep progress at the initiating control, use a spinner plus a specific label, and disable duplicate submissions until completion. Preserve layout, entered text and focus. Use determinate progress only when real measurements exist.
+- Background refresh: keep usable cached content visible with a small refresh indicator. Do not replace it with a full-screen skeleton. Retain unsaved edits and local media on failure; offer retry or the correct recovery action.
+- First load versus empty: show an empty state only after loading completes. Explain what is empty and offer an appropriate next action. Failed requests need a concise error and retry; they must never look like an empty account or successful save.
+- Authentication: distinguish opening Google, authorizing access and returning to Android. Do not claim connection success until the corresponding operation succeeds. Keep the app-link/manual-code fallback usable when Android does not open. Restore controls on browser back/forward navigation; do not leave a permanent spinner on external navigation.
+- Accessibility: announce meaningful status changes with a polite live region on web or Compose semantics on Android. Mark the relevant control/region busy, hide decorative spinners from assistive technology, maintain contrast and 48px/48dp touch targets, and honor reduced motion. Reduced motion uses static placeholders and textual status instead of shimmer/spinner animation.
+- Verification: check delayed success, failure/retry, duplicate taps and leaving/returning to the screen. Check small screens, large text, light/dark and reduced motion. Avoid artificial delays just to display a loader. No loader may block the work that releases it (including splash/first composition).
+
+## Current authentication implementation
+
+The website’s Google button uses the real server-action pending state. Android authorization progressively enhances the native POST: it shows Authorizing…, prevents duplicate submission and announces progress while the browser awaits the response. Without JavaScript the native form still works. The return action shows Opening app… and restores the link/fallback instructions if the page stays visible; it does not infer Android success. Hashed CSP permits only the exact enhancement script/styles; origin checks, PKCE and owner authorization remain unchanged.

@@ -20,3 +20,8 @@ Cross-app architecture and integration instructions: [AJ launcher documentation]
 ## Native Android
 
 [Native Android contracts and setup](native-android.md) describes the additive migration, browser authorization/PKCE, device revocation, app links, sync and WAV compatibility. Server source is prepared; no production migration or deployment was performed.
+
+
+## Required loading and feedback states
+
+Follow [Loading, placeholders and feedback](loading-states.md) for all new or changed UI: real pending states, contextual loaders, layout-preserving placeholders/skeletons, restrained shimmers where useful, explicit empty/error/retry states, accessibility and reduced motion. Never substitute sample content for private data or hide usable cached content during refresh.

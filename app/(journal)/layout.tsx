@@ -1,5 +1,6 @@
 import { auth, signIn, signOut } from "@/auth";
 import { allowed } from "@/lib/access";
+import { GoogleSignInButton } from "@/components/google-sign-in-button";
 import Diary from "@/components/diary";
 export const dynamic = "force-dynamic";
 export default async function JournalLayout({
@@ -29,9 +30,7 @@ export default async function JournalLayout({
               await signIn("google", { redirectTo: "/" });
             }}
           >
-            <button className="button primary" disabled={!configured}>
-              Continue with Google <span>↗</span>
-            </button>
+            <GoogleSignInButton configured={configured} />
           </form>
           <small>
             {configured
