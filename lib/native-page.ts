@@ -12,6 +12,35 @@ const script = `
   const form = document.querySelector('form[data-authorize]');
   const link = document.querySelector('[data-return]');
   const status = document.querySelector('[role="status"]');
+  const copy = document.querySelector('[data-copy-code]');
+  const code = document.querySelector('#authorization-code');
+  const copyStatus = document.querySelector('[data-copy-status]');
+  if (copy && code && copyStatus) {
+    copy.hidden = false;
+    copy.addEventListener('click', async () => {
+      if (copy.disabled) return;
+      copy.disabled = true;
+      copy.setAttribute('aria-busy', 'true');
+      copy.textContent = 'Copying…';
+      copyStatus.textContent = '';
+      try {
+        await navigator.clipboard.writeText(code.textContent);
+        copy.textContent = 'Copied';
+        copyStatus.textContent = 'Code copied. Paste it in the Android app.';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        if (selection) { selection.removeAllRanges(); selection.addRange(range); }
+        code.focus();
+        copy.textContent = 'Copy code';
+        copyStatus.textContent = 'Clipboard unavailable. Select the code and use your browser’s Copy action.';
+      } finally {
+        copy.disabled = false;
+        copy.removeAttribute('aria-busy');
+      }
+    });
+  }
   let timer;
   function reset() {
     clearTimeout(timer);
@@ -80,6 +109,6 @@ export function nativePage(
 export function connectionReady(code: string, state: string) {
   return nativePage(
     "Return to Journal",
-    `<p>Your Android connection is ready. Return to the app to finish signing in.</p><div class="actions"><a class="primary" data-return data-idle="Return to Android app" href="intent://journal/native/callback?code=${code}&amp;state=${state}#Intent;scheme=ajjournal;end"><span class="spinner" aria-hidden="true"></span><span data-label>Return to Android app</span></a></div><p class="status" role="status" aria-live="polite"></p><details><summary>App didn’t open?</summary><p>Check that the latest AJ Apps version is installed, then try the link again. Or open <strong>Having trouble signing in?</strong> in the app and paste this code:</p><code tabindex="0" aria-label="Single-use authorization code">${code}</code><small>This code expires in five minutes. Keep it private.</small></details>`,
+    `<p>Your Android connection is ready. Return to the app to finish signing in.</p><div class="actions"><a class="primary" data-return data-idle="Return to Android app" href="intent://journal/native/callback?code=${code}&amp;state=${state}#Intent;scheme=ajjournal;end"><span class="spinner" aria-hidden="true"></span><span data-label>Return to Android app</span></a></div><p class="status" role="status" aria-live="polite"></p><details><summary>App didn’t open?</summary><p>Check that the latest AJ Apps version is installed, then try the link again. Or open <strong>Having trouble signing in?</strong> in the app and paste this code:</p><code id="authorization-code" tabindex="0" aria-label="Single-use authorization code">${code}</code><button type="button" data-copy-code hidden aria-controls="authorization-code">Copy code</button><small data-copy-status role="status" aria-live="polite"></small><small>This code expires in five minutes. Keep it private.</small></details>`,
   );
 }

@@ -59,3 +59,9 @@ See `../VALIDATION.md` for remaining external/device acceptance checks. Never in
 ## Authentication loading and UI requirements
 
 Google sign-in, Android browser authorization, and return-to-app actions now provide contextual pending feedback; authorization prevents duplicate submission and resets on browser back/forward navigation. Return-to-app fallback recovers instead of claiming Android success. All new or changed UI must follow [loading-states.md](loading-states.md), including placeholders/skeletons/shimmers where appropriate, cached-data refresh, accessible/reduced-motion progress, and distinct empty/error/retry states. Source checks: 148 tests, lint, type checking and production build pass; isolated Chrome authorization loading/recovery checks pass. Production deployment/live Google acceptance remains pending for this follow-up.
+
+## Android browser fallback copy — 2026-12-18
+
+Implemented Copy code beside the private fallback authorization code, with pending/success announcements, manual selection on clipboard failure, and no-JavaScript fallback. Existing code expiry, PKCE, no-store/no-referrer and exact CSP hashes are preserved. Type checking, lint and 22 focused native/copy tests passed. No live codes or credentials were logged. Browser/device clipboard acceptance and backend deployment were not performed for this change.
+
+The Android handoff now marks the requested Journal UI refinement complete and records signed-in reads/photo loading/device UI checks. Overall recording/recovery and full synchronization milestones remain open at their documented hardware/live acceptance gates.
