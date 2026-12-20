@@ -12,3 +12,22 @@ Automated tests are run with `npm test`. The following need configured services 
 - Delete during upload/generation, repeat DELETE after upload URLs expire, and inspect R2 to confirm associated objects are gone. Simulate R2 delete failure and verify cleanup remains visible/retryable.
 - Keyboard-only: all buttons and fields have visible focus, recorder usable via Enter/Space, modal has focus containment and Escape dismissal, closing restores focus. Verify screen reader status/error announcements and 320 px layout.
 - Check production OAuth callback, HTTPS, exact R2 CORS origin, private bucket status, deployment secret configuration, and domain routing.
+
+## Tags
+
+- Apply `0004_journal_tags` in a test environment before using the updated web/Android clients.
+- Create a multiword tag on web and sync Android; create one offline on Android, reconnect/sync, and verify it appears on web. Repeat with the web offline, including saving/retrying a tagged text or photo entry.
+- Verify the dropdown starts with **+ New tag**, offers existing tags on open, tolerates a misspelling, and ranks tags mentioned in the current title/body. A case-only duplicate must reuse the existing tag.
+- Remove a tag from every entry and delete its last entry; verify the tag remains available after reload and on the other device. Verify selected tags and Malayalam tag names survive editing and sync.
+- Verify keyboard navigation (arrows, Enter, Escape) in the web dropdown and that Escape closes the dropdown before the entry dialog.
+
+## Photo order, viewing, and filtering
+
+- Apply `0005_photo_order` before rolling out the updated clients. `tests/photo-order-migration.sql` checks reorder versioning in an isolated database after migrations 0000–0005.
+- Reorder existing photos and a newly selected photo together on Android; save offline, reconnect, and verify web uses the same first photo as the card cover. Reorder on web and verify Android after sync.
+- Open an existing Android entry, enter Edit, then close without changes. Its draft flag and pending mutation must remain unchanged. Repeat for an existing draft and verify Save can publish it without further edits.
+- Pinch a full-screen photo, pan while zoomed, then double-tap to reset. At normal scale, swiping still changes photos. Test browser pinch/pan and the Reset zoom button on mobile Safari and Chrome.
+- Select a tag alongside a text/date filter; only exact tag assignments should match, and All tags must clear the filter. Unused catalogue tags should produce an empty result, not disappear from the catalogue.
+
+- Compact toolbar: verify only filter/reset icons appear by default, the tag popup opens on tap, reset clears tag/date/search, and home status indicators appear beside the filter without moving header Search/Sync/Apps.
+- Photo drag: hold a photo on Android, move it across another photo and release; verify the order and cover. Test edge scrolling for a long strip. On web, use the drag handle with mouse and touch; verify earlier/later buttons remain usable with a keyboard.

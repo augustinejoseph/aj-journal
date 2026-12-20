@@ -7,6 +7,7 @@ import {
   boolean,
   jsonb,
   uniqueIndex,
+  primaryKey,
 } from "drizzle-orm/pg-core";
 export const users = pgTable("users", {
   id: text().primaryKey(),
@@ -26,6 +27,7 @@ export const entries = pgTable("entries", {
   body: text().notNull().default(""),
   transcript: text().notNull().default(""),
   tags: jsonb().$type<string[]>().notNull().default([]),
+  photoOrder: jsonb().$type<string[]>().notNull().default([]),
   upload: text().notNull().default("pending"),
   transcription: text().notNull().default("pending"),
   writing: text().notNull().default("pending"),
@@ -83,3 +85,13 @@ export const nativeLimits = pgTable("native_limits", {
   window: timestamp({ withTimezone: true }).notNull(),
   hits: integer().notNull(),
 });
+
+export const journalTags = pgTable(
+  "journal_tags",
+  {
+    owner: text().notNull(),
+    key: text().notNull(),
+    name: text().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.owner, t.key] })],
+);

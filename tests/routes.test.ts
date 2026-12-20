@@ -11,6 +11,7 @@ beforeEach(() => {
 it.each([
   ["entries"],
   ["settings"],
+  ["tags"],
   ["entries", "photos"],
   ["entries", "123", "media", "456"],
   ["entries", "123", "generate"],

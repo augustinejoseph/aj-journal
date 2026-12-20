@@ -1,3 +1,5 @@
+import { photoOrderSchema } from "@/lib/photo-order";
+import { entryTags, handleTags, rememberTags } from "@/lib/tag-catalog";
 import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/lib/db";
@@ -105,6 +107,11 @@ async function handle(
         next: rows.length > 20 ? rows[19].id : null,
       });
     }
+    if (path.length === 1 && path[0] === "tags") {
+      const response = await handleTags(req, digest(identity.email));
+      response.headers.set("Cache-Control", "private, no-store");
+      return response;
+    }
     // Native audio has manual text only. Browser transcription/generation remain untouched.
     if (
       path[0] !== "entries" ||
@@ -120,7 +127,8 @@ async function handle(
           baseVersion: z.number().int().nonnegative(),
           title: z.string().max(200).optional(),
           body: z.string().max(200000).optional(),
-          tags: z.array(z.string().max(60)).max(30).optional(),
+          tags: entryTags.optional(),
+          photoOrder: photoOrderSchema.optional(),
         })
         .parse(await req.json());
       const database = db();
@@ -137,19 +145,40 @@ async function handle(
           .object({
             title: z.string().max(200),
             body: z.string().max(200000),
-            tags: z.array(z.string().max(60)).max(30),
+            tags: entryTags,
+            photoOrder: photoOrderSchema.optional(),
           })
           .parse(body);
+        if (edit.photoOrder?.length) {
+          const photos = await database
+            .select({ id: media.id })
+            .from(media)
+            .where(and(eq(media.entryId, id), eq(media.kind, "photo")));
+          if (
+            edit.photoOrder.some(
+              (photoId) => !photos.some((photo) => photo.id === photoId),
+            )
+          )
+            return privateJson(
+              { error: "Photo does not belong to this entry" },
+              400,
+            );
+        }
         // A lost response can retry the same desired state without creating a conflict copy.
         if (
           current.title === edit.title &&
           current.body === edit.body &&
-          JSON.stringify(current.tags) === JSON.stringify(edit.tags)
-        )
+          JSON.stringify(current.tags) === JSON.stringify(edit.tags) &&
+          (edit.photoOrder === undefined ||
+            JSON.stringify(current.photoOrder ?? []) ===
+              JSON.stringify(edit.photoOrder))
+        ) {
+          await rememberTags(digest(identity.email), edit.tags);
           return privateJson({
             ok: true,
             nativeVersion: current.nativeVersion,
           });
+        }
         const changed = await database
           .update(entries)
           .set({ ...edit, lease: null, leaseUntil: null })
@@ -161,6 +190,11 @@ async function handle(
             ),
           )
           .returning();
+        if (changed.length)
+          await rememberTags(digest(identity.email), [
+            ...current.tags,
+            ...edit.tags,
+          ]);
         return changed.length
           ? privateJson({ ok: true, nativeVersion: changed[0].nativeVersion })
           : privateJson(

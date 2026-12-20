@@ -1,10 +1,18 @@
 "use client";
+import { orderedPhotos, movePhoto } from "@/lib/photo-order";
+import { prepareEntryFilters, filterEntries } from "@/lib/entry-filter";
+import { uniqueTags } from "@/lib/tags";
+import { usePhotoDrag } from "./use-photo-drag";
+import { TagFilter } from "./tag-filter";
+import { TagPicker } from "./tag-picker";
+import { useTagCatalog } from "./use-tag-catalog";
 import { joinAudioSegments } from "@/lib/audio-segments";
 import { EcosystemMenu } from "./ecosystem-menu";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import {
   Mic,
   Camera,
+  GripVertical,
   Images,
   PanelLeft,
   PanelLeftClose,
@@ -86,12 +94,19 @@ export default function Diary({
     [elapsed, setElapsed] = useState(0),
     [model, setModel] = useState(""),
     [active, setActive] = useState<(Entry & { media: Media[] }) | null>(null),
-    [draft, setDraft] = useState({ title: "", body: "", tags: "" }),
+    [draft, setDraft] = useState({
+      title: "",
+      body: "",
+      tags: [] as string[],
+      photoOrder: [] as string[],
+    }),
     [mediaUrls, setMediaUrls] = useState<{ audio: string; photos: string[] }>({
       audio: "",
       photos: [],
     });
   const photoLibrary = useEntryPhotos(entries);
+  const [tagFilter, setTagFilter] = useState("");
+  const [searchReset, setSearchReset] = useState(0);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   useEffect(() => {
     const desktop = window.matchMedia("(min-width: 721px)");
@@ -109,6 +124,7 @@ export default function Diary({
     "text",
   );
   const [textDraft, setTextDraft] = useState({ title: "", body: "" });
+  const [composeTags, setComposeTags] = useState<string[]>([]);
   const textEntryId = useRef<string | null>(null);
   const [inputStream, setInputStream] = useState<MediaStream | null>(null);
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -118,6 +134,17 @@ export default function Diary({
     title: string;
     body: string;
   } | null>(null);
+  const editorPhotoDrag = usePhotoDrag((index, delta) => {
+    if (!active) return;
+    const photos = orderedPhotos(
+      active.media.filter((m) => m.kind === "photo" && m.uploaded),
+      draft.photoOrder,
+    );
+    setDraft({
+      ...draft,
+      photoOrder: movePhoto(photos, index, delta).map((photo) => photo.id),
+    });
+  }, busy || photoBusy);
   const activeId = useRef<string | null>(null);
   activeId.current = active?.id ?? null;
   const audioUrl = useRef("");
@@ -134,6 +161,12 @@ export default function Diary({
     updateError(text);
     if (text) setLogs((previous) => [...previous.slice(-99), `Error: ${text}`]);
   }, []);
+  const tagCatalog = useTagCatalog(email.trim().toLowerCase(), setError);
+  const knownTags = uniqueTags([
+    ...tagCatalog.tags,
+    ...entries.flatMap((entry) => entry.tags),
+    ...sessions.flatMap((session) => session.tags ?? []),
+  ]);
   const recorder = useRef<MediaRecorder | null>(null),
     current = useRef<LocalSession | null>(null),
     writes = useRef(Promise.resolve()),
@@ -354,6 +387,7 @@ export default function Diary({
         count: 0,
         title: textDraft.title,
         body: textDraft.body,
+        tags: composeTags,
       };
       await local.session(session);
       try {
@@ -365,6 +399,7 @@ export default function Diary({
       /* Saved locally before any network request. */
       textEntryId.current = null;
       setTextDraft({ title: "", body: "" });
+      setComposeTags([]);
       setMessage(
         "Entry saved on this device. Pending entries sync when connected.",
       );
@@ -508,7 +543,15 @@ export default function Diary({
       if (audioUrl.current) URL.revokeObjectURL(audioUrl.current);
       audioUrl.current = "";
       setActive(detail);
-      setDraft({ title: e.title, body: e.body, tags: e.tags.join(", ") });
+      setDraft({
+        title: detail.title,
+        body: detail.body,
+        tags: detail.tags,
+        photoOrder: orderedPhotos(
+          detail.media.filter((m) => m.kind === "photo"),
+          detail.photoOrder,
+        ).map((m) => m.id),
+      });
       setMediaUrls({ audio: "", photos: [] });
     } catch (e) {
       setError((e as Error).message);
@@ -599,6 +642,7 @@ export default function Diary({
           kind: source.kind ?? "audio",
           title: source.title,
           body: source.body,
+          tags: source.tags,
         });
       }
       server = (await api<Entry & { media: Media[] }>(`entries/${entryId}`))
@@ -664,10 +708,12 @@ export default function Diary({
       count: 0,
       title: photoDraft.title,
       body: photoDraft.body,
+      tags: composeTags,
     };
     await local.session(session);
     const originalDraft = photoDraft;
     setPhotoDraft(null);
+    setComposeTags([]);
     await attachPhotos(originalDraft.files, session.id, session);
     if (
       !(await local.chunks(session.id)).length &&
@@ -675,16 +721,14 @@ export default function Diary({
     ) {
       await local.remove(session.id);
       setPhotoDraft(originalDraft);
+      setComposeTags(session.tags ?? []);
     }
     await refresh();
   }
-  const visible = entries.filter(
-    (e) =>
-      !e.deleted &&
-      (!date || dateKey(new Date(e.createdAt)) === date) &&
-      `${e.title} ${e.body} ${e.transcript}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+  const filterRows = useMemo(() => prepareEntryFilters(entries), [entries]);
+  const visible = useMemo(
+    () => filterEntries(filterRows, query, date, tagFilter),
+    [filterRows, query, date, tagFilter],
   );
   const pending = entries.filter(
     (e) =>
@@ -858,6 +902,7 @@ export default function Diary({
           <span className="header-title">Journal</span>
           <div className="header-actions">
             <HeaderSearch
+              key={searchReset}
               query={query}
               onChange={setQuery}
               onOpen={() => router.push("/journal")}
@@ -866,6 +911,20 @@ export default function Diary({
           </div>
         </header>
         <div className="content">
+          {(view === "journal" || view === "photos") && (
+            <TagFilter
+              tags={knownTags}
+              value={tagFilter}
+              active={!!(tagFilter || query || date)}
+              onChange={setTagFilter}
+              onReset={() => {
+                setTagFilter("");
+                setQuery("");
+                setDate("");
+                setSearchReset((value) => value + 1);
+              }}
+            />
+          )}
           {error && (
             <div className="notice error" role="alert">
               {error}
@@ -876,7 +935,7 @@ export default function Diary({
           )}
           {view === "photos" && (
             <PhotoGallery
-              entries={entries}
+              entries={visible}
               library={photoLibrary}
               onOpen={open}
             />
@@ -899,7 +958,7 @@ export default function Diary({
                   </h3>
                   <p>
                     {entries.length
-                      ? "Try a different search or reset the sidebar date."
+                      ? "Try another search or tag, or reset the sidebar date."
                       : "Tap + to write, record, or add photos."}
                   </p>
                 </div>
@@ -1221,6 +1280,14 @@ export default function Diary({
                   }
                 />
               </label>
+              <TagPicker
+                value={composeTags}
+                known={knownTags}
+                content={`${textDraft.title} ${textDraft.body}`}
+                onChange={setComposeTags}
+                onCreate={tagCatalog.create}
+                disabled={busy}
+              />
               <ComposerActions>
                 <Button
                   type="submit"
@@ -1312,6 +1379,12 @@ export default function Diary({
               <PhotoSelection
                 files={photoDraft.files}
                 disabled={photoBusy}
+                onMove={(index, delta) =>
+                  setPhotoDraft({
+                    ...photoDraft,
+                    files: movePhoto(photoDraft.files, index, delta),
+                  })
+                }
                 onRemove={(index) =>
                   setPhotoDraft((previous) =>
                     previous
@@ -1350,6 +1423,14 @@ export default function Diary({
                   }
                 />
               </label>
+              <TagPicker
+                value={composeTags}
+                known={knownTags}
+                content={`${photoDraft.title} ${photoDraft.body}`}
+                onChange={setComposeTags}
+                onCreate={tagCatalog.create}
+                disabled={photoBusy}
+              />
               <ComposerActions>
                 <Button
                   disabled={photoBusy || !photoDraft.files.length}
@@ -1438,13 +1519,14 @@ export default function Diary({
                 placeholder="Entry text"
               />
             </label>
-            <label>
-              Tags, separated by commas
-              <input
-                value={draft.tags}
-                onChange={(e) => setDraft({ ...draft, tags: e.target.value })}
-              />
-            </label>
+            <TagPicker
+              value={draft.tags}
+              known={knownTags}
+              content={`${draft.title} ${draft.body}`}
+              onChange={(tags) => setDraft({ ...draft, tags })}
+              onCreate={tagCatalog.create}
+              disabled={busy}
+            />
             <div className="modal-actions">
               <Button
                 disabled={busy}
@@ -1453,10 +1535,8 @@ export default function Diary({
                     await api(`entries/${active.id}`, "PATCH", {
                       title: draft.title,
                       body: draft.body,
-                      tags: draft.tags
-                        .split(",")
-                        .map((t) => t.trim())
-                        .filter(Boolean),
+                      tags: draft.tags,
+                      photoOrder: draft.photoOrder,
                     });
                     await refresh();
                     setMessage("Changes saved.");
@@ -1547,13 +1627,60 @@ export default function Diary({
               )}
             </div>
             {mediaUrls.audio && <audio controls src={mediaUrls.audio} />}
-            <div className="photos">
-              {active.media
-                .filter((m) => m.kind === "photo" && m.uploaded)
-                .sort((a, b) => a.sequence - b.sequence)
-                .map((m) => (
-                  <PrivatePhoto key={m.id} entryId={active.id} mediaId={m.id} />
-                ))}
+            <div className="photos" {...editorPhotoDrag.container}>
+              {orderedPhotos(
+                active.media.filter((m) => m.kind === "photo" && m.uploaded),
+                draft.photoOrder,
+              ).map((m, index, photos) => (
+                <div
+                  key={m.id}
+                  className="reorder-photo"
+                  data-photo-index={index}
+                  data-dragging={editorPhotoDrag.dragging === index}
+                >
+                  <button {...editorPhotoDrag.handle(index)}>
+                    <GripVertical size={18} />
+                  </button>
+                  <PrivatePhoto entryId={active.id} mediaId={m.id} />
+                  <div className="photo-order-actions">
+                    <button
+                      type="button"
+                      disabled={busy || photoBusy || index === 0}
+                      aria-label={`Move photo ${index + 1} earlier`}
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          photoOrder: movePhoto(photos, index, -1).map(
+                            (photo) => photo.id,
+                          ),
+                        })
+                      }
+                    >
+                      ←
+                    </button>
+                    <span>
+                      {index === 0 ? "Card cover" : `Photo ${index + 1}`}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={
+                        busy || photoBusy || index === photos.length - 1
+                      }
+                      aria-label={`Move photo ${index + 1} later`}
+                      onClick={() =>
+                        setDraft({
+                          ...draft,
+                          photoOrder: movePhoto(photos, index, 1).map(
+                            (photo) => photo.id,
+                          ),
+                        })
+                      }
+                    >
+                      →
+                    </button>
+                  </div>
+                </div>
+              ))}
             </div>
             <Button
               variant="destructive"

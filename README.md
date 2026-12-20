@@ -75,6 +75,16 @@ Main navigation uses `/journal`, `/photos`, `/photos/calendar`, `/queue`, and `/
 
 Create entries with the floating + button. The composer opens in a dialog from any section; the journal page displays saved entries.
 
+Tags use a searchable dropdown in the entry editor and the text/photo composers. The first option is **+ New tag**; type a name to create it, or pick an existing tag. Suggestions match existing tags against the title/body locally and support fuzzy search. Selected tags can be removed individually. Names are limited to 60 characters, with up to 30 tags per entry; case and repeated whitespace do not create duplicate tags.
+
+The reusable catalogue survives removal of tags from entries and entry deletion. Web and Android share the authenticated `/tags` endpoints. Both retain offline-created tags locally and retry synchronization when connected; the web also refreshes the catalogue every minute. Apply migrations through `0005_photo_order` with `npm run db:migrate` and deploy the updated backend before distributing the Android update. Android upgrades its local Room database from version 1 to 2 without clearing entries or queued changes.
+
+Tap the compact filter icon on the right to match an exact tag alongside text/date filters. The reset icon clears tag/date filters and search. Home sync/error indicators sit beside these controls; header Search, Sync, and Apps stay in place. Filtering stays on the device, with text and tag sets prepared once per data refresh. The Android dropdown also supports fuzzy tag lookup.
+
+Hold and drag photos in the Android editor, or use the drag handles on web, to reorder them; the first photo becomes the card cover. Earlier/later buttons remain available for keyboard and accessibility use. Display order is stored in `entries.photoOrder` independently of immutable upload sequences, and migration `0005_photo_order` includes it in native edit-conflict versioning. Both viewers support pinch zoom and panning; double-tap/double-click resets or enlarges the photo, and web also offers a Reset zoom button. Closing an unchanged Android editor leaves its saved entry and queued changes untouched.
+
+
+
 ### Offline use
 
 In a production build over HTTPS (or localhost), opening the authenticated journal prepares its pages and assets for offline reloads. Previously loaded journal lists, photo lists, and entry details remain readable without a connection. Viewed photos are cached automatically; **Settings → Save photos offline** downloads library photos before travel. The media cache holds up to 256 MB for 90 days, so large libraries may exceed device coverage. Browser storage eviction can also remove saved content.

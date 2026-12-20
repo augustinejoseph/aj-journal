@@ -7,6 +7,7 @@ export type LocalSession = {
   kind?: "audio" | "photo" | "text";
   title?: string;
   body?: string;
+  tags?: string[];
 };
 export type LocalChunk = {
   id: string;
@@ -17,14 +18,31 @@ export type LocalChunk = {
   uploaded: boolean;
 };
 const database = () =>
-  openDB("diary-recordings", 1, {
-    upgrade(db) {
-      db.createObjectStore("sessions", { keyPath: "id" });
-      const chunks = db.createObjectStore("chunks", { keyPath: "id" });
-      chunks.createIndex("entryId", "entryId");
+  openDB("diary-recordings", 2, {
+    upgrade(db, oldVersion) {
+      if (oldVersion < 1) {
+        db.createObjectStore("sessions", { keyPath: "id" });
+        const chunks = db.createObjectStore("chunks", { keyPath: "id" });
+        chunks.createIndex("entryId", "entryId");
+      }
+      db.createObjectStore("tags", { keyPath: "id" }).createIndex(
+        "owner",
+        "owner",
+      );
     },
   });
+export type LocalTag = {
+  id: string;
+  owner: string;
+  name: string;
+  pending: boolean;
+};
 export const local = {
+  tags: async (owner: string) =>
+    (await database()).getAllFromIndex("tags", "owner", owner) as Promise<
+      LocalTag[]
+    >,
+  tag: async (tag: LocalTag) => (await database()).put("tags", tag),
   getChunk: async (id: string) =>
     (await database()).get("chunks", id) as Promise<LocalChunk | undefined>,
   sessions: async () =>

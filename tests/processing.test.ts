@@ -287,3 +287,23 @@ it("syncs an offline text entry without sealing it as audio", async () => {
     }),
   );
 });
+
+it("preserves selected tags when retrying an offline text entry", async () => {
+  m.api.mockResolvedValue({});
+  await syncSession({
+    id: "entry",
+    createdAt: "today",
+    kind: "text",
+    title: "Trip",
+    body: "A day away",
+    tags: ["Travel"],
+    stopped: true,
+    count: 0,
+  });
+  expect(m.api).toHaveBeenCalledWith(
+    "entries",
+    "POST",
+    expect.objectContaining({ tags: ["Travel"] }),
+  );
+  expect(m.chunks).not.toHaveBeenCalled();
+});

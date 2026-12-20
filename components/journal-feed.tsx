@@ -1,6 +1,7 @@
 "use client";
+import { orderedPhotos } from "@/lib/photo-order";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { Entry, Media } from "@/lib/schema";
 import { EntryCard } from "./entry-card";
 import { EntryReader } from "./entry-reader";
@@ -21,10 +22,22 @@ export function JournalFeed({
   const { photos, loading, error, retry } = library;
   const [reading, setReading] = useState<Entry | null>(null);
   const [selected, setSelected] = useState<Media | null>(null);
-  const entryPhotos = (entry: Entry) =>
-    photos
-      .filter((photo) => photo.entryId === entry.id)
-      .sort((a, b) => a.sequence - b.sequence);
+  const photoGroups = useMemo(() => {
+    const groups = new Map<string, Media[]>();
+    for (const photo of photos) {
+      const group = groups.get(photo.entryId) ?? [];
+      group.push(photo);
+      groups.set(photo.entryId, group);
+    }
+    for (const entry of entries)
+      if (groups.has(entry.id))
+        groups.set(
+          entry.id,
+          orderedPhotos(groups.get(entry.id)!, entry.photoOrder),
+        );
+    return groups;
+  }, [photos, entries]);
+  const entryPhotos = (entry: Entry) => photoGroups.get(entry.id) ?? [];
   return (
     <>
       {error && (
@@ -60,9 +73,10 @@ export function JournalFeed({
       )}
       {selected && (
         <PhotoViewer
-          photos={photos
-            .filter((photo) => photo.entryId === selected.entryId)
-            .sort((a, b) => a.sequence - b.sequence)}
+          photos={orderedPhotos(
+            photos.filter((photo) => photo.entryId === selected.entryId),
+            entries.find((entry) => entry.id === selected.entryId)?.photoOrder,
+          )}
           entries={entries}
           samples={samples}
           selectedId={selected.id}

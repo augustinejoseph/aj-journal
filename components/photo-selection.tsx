@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { ImageOff, X } from "lucide-react";
+import { usePhotoDrag } from "./use-photo-drag";
+import { GripVertical, ImageOff, X } from "lucide-react";
 
 function Preview({ file }: { file: File }) {
   const [src, setSrc] = useState("");
@@ -36,19 +37,54 @@ export function PhotoSelection({
   files,
   onRemove,
   disabled = false,
+  onMove,
 }: {
   files: File[];
   onRemove: (index: number) => void;
   disabled?: boolean;
+  onMove?: (index: number, delta: number) => void;
 }) {
+  const drag = usePhotoDrag(onMove, disabled);
   return (
-    <div className="photo-selection" aria-label="Selected photos">
+    <div
+      className="photo-selection"
+      aria-label="Selected photos"
+      {...drag.container}
+    >
       {files.map((file, index) => (
         <div
           className="selected-photo"
+          data-photo-index={index}
+          data-dragging={drag.dragging === index}
           key={`${file.name}-${file.lastModified}-${index}`}
         >
           <Preview file={file} />
+          {onMove && (
+            <button {...drag.handle(index)}>
+              <GripVertical size={18} />
+            </button>
+          )}
+          {onMove && (
+            <div className="photo-order-actions">
+              <button
+                type="button"
+                disabled={disabled || index === 0}
+                aria-label={`Move photo ${index + 1} earlier`}
+                onClick={() => onMove(index, -1)}
+              >
+                ←
+              </button>
+              <span>{index === 0 ? "Card cover" : index + 1}</span>
+              <button
+                type="button"
+                disabled={disabled || index === files.length - 1}
+                aria-label={`Move photo ${index + 1} later`}
+                onClick={() => onMove(index, 1)}
+              >
+                →
+              </button>
+            </div>
+          )}
           <button
             type="button"
             className="remove-photo"

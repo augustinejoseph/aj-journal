@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { orderedPhotos } from "@/lib/photo-order";
 import { api } from "@/lib/api";
 import type { Entry, Media } from "@/lib/schema";
 
@@ -30,13 +31,21 @@ export function useEntryPhotos(
       cancelled = true;
     };
   }, [entries, attempt, samples]);
-  const liveEntries = new Set(
-    entries.filter((entry) => !entry.deleted).map((entry) => entry.id),
-  );
+  const ordered = useMemo(() => {
+    const groups = new Map<string, Media[]>();
+    for (const photo of samples ?? photos) {
+      const group = groups.get(photo.entryId) ?? [];
+      group.push(photo);
+      groups.set(photo.entryId, group);
+    }
+    return entries
+      .filter((entry) => !entry.deleted)
+      .flatMap((entry) =>
+        orderedPhotos(groups.get(entry.id) ?? [], entry.photoOrder),
+      );
+  }, [entries, photos, samples]);
   return {
-    photos: (samples ?? photos).filter((photo) =>
-      liveEntries.has(photo.entryId),
-    ),
+    photos: ordered,
     loading,
     error,
     retry: () => setAttempt((value) => value + 1),

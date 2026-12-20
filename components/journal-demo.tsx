@@ -94,6 +94,7 @@ export function JournalDemo({
       title,
       body,
       transcript: "",
+      photoOrder: [],
       tags: ["everyday", index % 2 ? "outdoors" : "quiet moments"],
       upload: "complete",
       transcription: "complete",

@@ -78,6 +78,7 @@ export async function syncSession(s: LocalSession) {
       kind: s.kind ?? "audio",
       title: s.title,
       body: s.body,
+      tags: s.tags,
     });
     if (s.kind === "text") return;
     const chunks = await local.chunks(s.id);

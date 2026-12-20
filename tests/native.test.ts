@@ -358,3 +358,131 @@ it("renders the callback with the same private return screen and rejects injecte
   expect(invalid.status).toBe(400);
   expect(await invalid.text()).not.toContain("<img");
 });
+
+it("protects the native tag catalogue without a bearer token", async () => {
+  const response = await GET(
+    new Request("https://journal.example/api/native/tags"),
+    context(["tags"]),
+  );
+  expect(response.status).toBe(401);
+  expect(mocks.db).not.toHaveBeenCalled();
+});
+it("downloads the signed-in native owner's reusable tags", async () => {
+  const select = vi
+    .fn()
+    .mockReturnValueOnce({ from: () => ({ where: async () => [device] }) })
+    .mockReturnValueOnce({ from: () => ({ where: async () => [] }) })
+    .mockReturnValueOnce({
+      from: () => ({
+        where: async () => [
+          { owner: digest(device.email), key: "travel", name: "Travel" },
+        ],
+      }),
+    });
+  setDatabase({ select });
+  const response = await GET(
+    new Request("https://journal.example/api/native/tags", {
+      headers: { authorization: `Bearer ${token}` },
+    }),
+    context(["tags"]),
+  );
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual(["Travel"]);
+  expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+});
+
+it("rejects reordering photos that belong to another entry", async () => {
+  const photo = "00000000-0000-4000-8000-000000000002";
+  const select = vi
+    .fn()
+    .mockReturnValueOnce({ from: () => ({ where: async () => [device] }) })
+    .mockReturnValueOnce({
+      from: () => ({
+        where: async () => [
+          {
+            id,
+            title: "Saved",
+            body: "Keep",
+            tags: [],
+            deleted: false,
+            nativeVersion: 0,
+            photoOrder: [],
+          },
+        ],
+      }),
+    })
+    .mockReturnValueOnce({ from: () => ({ where: async () => [] }) });
+  const update = vi.fn();
+  setDatabase({ select, update });
+  const response = await PATCH(
+    new Request(`https://journal.example/api/native/entries/${id}`, {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        baseVersion: 0,
+        title: "Saved",
+        body: "Keep",
+        tags: [],
+        photoOrder: [photo],
+      }),
+    }),
+    context(["entries", id]),
+  );
+  expect(response.status).toBe(400);
+  expect(update).not.toHaveBeenCalled();
+});
+it("saves a photo reorder with the same optimistic version check as text edits", async () => {
+  const photo = "00000000-0000-4000-8000-000000000002";
+  const select = vi
+    .fn()
+    .mockReturnValueOnce({ from: () => ({ where: async () => [device] }) })
+    .mockReturnValueOnce({
+      from: () => ({
+        where: async () => [
+          {
+            id,
+            title: "Saved",
+            body: "Keep",
+            tags: [],
+            deleted: false,
+            nativeVersion: 0,
+            photoOrder: [],
+          },
+        ],
+      }),
+    })
+    .mockReturnValueOnce({
+      from: () => ({ where: async () => [{ id: photo }] }),
+    });
+  const set = vi
+    .fn()
+    .mockReturnValue({
+      where: () => ({ returning: async () => [{ nativeVersion: 1 }] }),
+    });
+  setDatabase({ select, update: () => ({ set }) });
+  const response = await PATCH(
+    new Request(`https://journal.example/api/native/entries/${id}`, {
+      method: "PATCH",
+      headers: {
+        authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        baseVersion: 0,
+        title: "Saved",
+        body: "Keep",
+        tags: [],
+        photoOrder: [photo],
+      }),
+    }),
+    context(["entries", id]),
+  );
+  expect(response.status).toBe(200);
+  expect((await response.json()).nativeVersion).toBe(1);
+  expect(set).toHaveBeenCalledWith(
+    expect.objectContaining({ photoOrder: [photo] }),
+  );
+});

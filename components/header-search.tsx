@@ -32,7 +32,6 @@ export function HeaderSearch({
       onSubmit={(event) => event.preventDefault()}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
-          onChange("");
           setOpen(false);
         }
       }}
@@ -49,6 +48,7 @@ export function HeaderSearch({
         className="header-icon"
         aria-label="Search entries"
         aria-expanded={open}
+        aria-pressed={!!query}
         aria-controls={inputId}
         onClick={() => {
           if (open) {

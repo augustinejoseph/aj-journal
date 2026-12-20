@@ -29,6 +29,20 @@
       "when": 1797504047404,
       "tag": "0003_native_devices",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797781488891,
+      "tag": "0004_journal_tags",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797782839181,
+      "tag": "0005_photo_order",
+      "breakpoints": true
     }
   ]
 }

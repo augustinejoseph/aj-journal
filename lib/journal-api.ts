@@ -1,3 +1,5 @@
+import { photoOrderSchema } from "./photo-order";
+import { entryTags, handleTags, rememberTags } from "./tag-catalog";
 import { auth } from "@/auth";
 import { allowed } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -12,7 +14,8 @@ const uuid = z.string().uuid();
 const edit = z.object({
   title: z.string().max(200),
   body: z.string().max(200000),
-  tags: z.array(z.string().max(60)).max(30),
+  tags: entryTags,
+  photoOrder: photoOrderSchema.optional(),
 });
 export async function handleJournal(
   req: Request,
@@ -39,6 +42,10 @@ export async function handleJournal(
           .digest("hex")
       : null;
     const method = req.method;
+    const owner = createHash("sha256")
+      .update(session!.user!.email!.trim().toLowerCase())
+      .digest("hex");
+    if (p.length === 1 && p[0] === "tags") return await handleTags(req, owner);
     if (p[0] === "settings") {
       if (method === "GET") {
         const [s] = await database.select().from(settings);
@@ -76,13 +83,14 @@ export async function handleJournal(
         );
       }
       if (method === "POST") {
-        const { id, createdAt, kind, title, body } = z
+        const { id, createdAt, kind, title, body, tags } = z
           .object({
             id: uuid,
             createdAt: z.iso.datetime().optional(),
             kind: z.enum(["audio", "photo", "text"]).default("audio"),
             title: z.string().max(200).optional(),
             body: z.string().max(200000).optional(),
+            tags: entryTags.default([]),
           })
           .parse(await req.json());
         if (kind === "text" && !body?.trim())
@@ -112,12 +120,14 @@ export async function handleJournal(
             image: session?.user?.image ?? null,
           })
           .onConflictDoNothing();
+        await rememberTags(userId, tags);
         await database
           .insert(entries)
           .values({
             id,
             userId,
             kind,
+            tags,
             ...(nativeSession && kind === "audio"
               ? {
                   title: title?.trim() || "Voice entry",
@@ -185,6 +195,22 @@ export async function handleJournal(
         });
       if (method === "PATCH") {
         const data = edit.parse(await req.json());
+        if (data.photoOrder?.length) {
+          const photos = await database
+            .select({ id: media.id })
+            .from(media)
+            .where(and(eq(media.entryId, id), eq(media.kind, "photo")));
+          if (
+            data.photoOrder.some(
+              (photoId) => !photos.some((photo) => photo.id === photoId),
+            )
+          )
+            return Response.json(
+              { error: "Photo does not belong to this entry" },
+              { status: 400 },
+            );
+        }
+        await rememberTags(owner, [...entry.tags, ...data.tags]);
         await database
           .update(entries)
           .set({
@@ -507,6 +533,7 @@ export async function handleJournal(
                 : "default",
           },
         );
+        await rememberTags(owner, result.tags);
         await database
           .update(entries)
           .set({

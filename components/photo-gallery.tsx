@@ -21,12 +21,12 @@ export function PhotoGallery({
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const { photos, loading, error, retry } = library;
-  const entryIds = new Set(
-    entries.filter((entry) => !entry.deleted).map((entry) => entry.id),
+  const byId = new Map(
+    entries.filter((entry) => !entry.deleted).map((entry) => [entry.id, entry]),
   );
-  const livePhotos = photos.filter((photo) => entryIds.has(photo.entryId));
+  const livePhotos = photos.filter((photo) => byId.has(photo.entryId));
   function tile(photo: Media) {
-    const entry = entries.find((entry) => entry.id === photo.entryId)!;
+    const entry = byId.get(photo.entryId)!;
     return (
       <div className="photo-tile" key={photo.id}>
         {samples ? (
